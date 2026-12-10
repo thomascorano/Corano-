@@ -137,3 +137,7 @@ Projekt pozostaje prototypem. Przed produkcją należy zweryfikować geometrię,
 ## 13. Licencja
 
 CORANO SOFTWARE LICENSE v1.0 — bezpłatne użytkowanie, także zawodowe, i komercyjne wykorzystanie własnych wygenerowanych projektów; ograniczenia dotyczą redystrybucji chronionego kodu programu. Szczegóły: [LICENSE.md](LICENSE.md). Biblioteki i czcionki: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Audyt pochodzenia osadzonych czcionek pozostaje otwarty. Projekt rozwijany z pomocą AI.
+
+## 14. Aktualizacja v4.5.4 — SMART UI
+
+Menu kontekstowe ukrywa parametry nieistotne dla wybranego źródła geometrii, wymiaru nadrzędnego, typu dna, segmentacji, wzorów i wizualizacji LED. Zachowuje wartości ukrytych pól i synchronizuje widoczność po imporcie oraz wczytaniu projektu JSON/ZIP. Pole stołu i margines pozostają dostępne również bez segmentacji, ponieważ służą kontroli wymiarów części. Ujednolicono numer wersji HTML, interfejsu i JSON; dodano oznaczenie licencji. Silnik geometrii i struktura eksportu ZIP bez zmian. Sprawdzono składnię JavaScript; testy w przeglądarce pozostają do wykonania.
