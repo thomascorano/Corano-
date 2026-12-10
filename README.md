@@ -133,3 +133,7 @@ Potwierdzono obecność opisanych funkcji w kodzie v4.5.3; nie przeprowadzono w 
 
 Projekt pozostaje prototypem. Przed produkcją należy zweryfikować geometrię, pasowanie, skale i ostrzeżenia. Publiczne repozytorium nie oznacza automatycznie przyznania licencji na dowolne wykorzystanie kodu; dokumentacja nie ustanawia licencji.
 
+
+## 13. Licencja
+
+CORANO SOFTWARE LICENSE v1.0 — bezpłatne użytkowanie, także zawodowe, i komercyjne wykorzystanie własnych wygenerowanych projektów; ograniczenia dotyczą redystrybucji chronionego kodu programu. Szczegóły: [LICENSE.md](LICENSE.md). Biblioteki i czcionki: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Audyt pochodzenia osadzonych czcionek pozostaje otwarty. Projekt rozwijany z pomocą AI.
