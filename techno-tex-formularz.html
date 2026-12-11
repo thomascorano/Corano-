@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Techno-Tex — makieta formularza zapytania</title>
+  <style>
+    :root{--navy:#132e49;--blue:#1c5a7c;--orange:#f28b29;--ink:#20303d;--muted:#6d7a85;--line:#d8e2e8;--pale:#f3f7f9;--white:#fff;--green:#21805d}
+    *{box-sizing:border-box} body{margin:0;background:#eef3f6;color:var(--ink);font:15px/1.45 Inter,Segoe UI,Arial,sans-serif}
+    button,input,select,textarea{font:inherit}.top{background:var(--navy);color:#fff;border-bottom:5px solid var(--orange)}
+    .top-inner{max-width:1180px;margin:auto;padding:20px 24px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+    .brand{display:flex;align-items:center;gap:14px}.mark{width:48px;height:48px;border:3px solid var(--orange);display:grid;place-items:center;font-weight:900;color:var(--orange);transform:skew(-6deg)}
+    .brand strong{font-size:25px;letter-spacing:.08em}.brand small{display:block;color:#cad8e3;letter-spacing:.02em}
+    .concept{background:#fff1df;color:#7a4512;border:1px solid #ffc981;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:700}
+    main{max-width:1180px;margin:26px auto 50px;padding:0 20px}.intro{display:flex;justify-content:space-between;gap:30px;align-items:end;margin-bottom:18px}
+    h1{font-size:28px;line-height:1.15;margin:0 0 7px;color:var(--navy)}.intro p{margin:0;color:var(--muted);max-width:760px}
+    .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0}.step{background:#dfe8ed;color:#6b7880;border-radius:9px;padding:10px 12px;font-weight:700;font-size:13px}.step.active{background:var(--navy);color:#fff}.step.done{background:#d9efe7;color:#186247}
+    .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px}.panel,.summary{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 26px rgba(19,46,73,.07)}
+    .panel{padding:24px}.summary{padding:20px;align-self:start;position:sticky;top:18px}.section-title{display:flex;align-items:center;gap:11px;margin:0 0 18px;font-size:20px;color:var(--navy)}
+    .num{width:31px;height:31px;border-radius:50%;display:grid;place-items:center;background:var(--orange);color:white;font-size:14px}.choice-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .choice{border:2px solid var(--line);border-radius:12px;padding:15px;cursor:pointer;transition:.15s;background:#fff}.choice:hover{border-color:#9bb8ca}.choice.selected{border-color:var(--orange);background:#fff9f2}.choice input{display:none}.choice strong{display:block;color:var(--navy);margin-bottom:5px}.choice small{color:var(--muted)}
+    .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.field.full{grid-column:1/-1}.field label{display:block;font-weight:700;color:#344958;font-size:13px;margin:0 0 6px}.req{color:#c24b30}
+    input,select,textarea{width:100%;border:1px solid #bdcbd3;border-radius:8px;padding:10px 11px;background:#fff;color:var(--ink)}input:focus,select:focus,textarea:focus{outline:3px solid #e8f2f7;border-color:var(--blue)}textarea{min-height:88px;resize:vertical}
+    .hint{display:block;color:var(--muted);font-size:12px;margin-top:5px}.upload{border:2px dashed #9fb3bf;border-radius:10px;background:var(--pale);padding:21px;text-align:center}.upload input{border:0;padding:4px;background:transparent}.upload strong{display:block;color:var(--navy);margin-bottom:5px}
+    .nav{display:flex;justify-content:space-between;gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}button{border:0;border-radius:8px;padding:11px 17px;font-weight:800;cursor:pointer}.primary{background:var(--orange);color:#2c1a08}.primary:hover{background:#e67d1e}.secondary{background:#e8eef2;color:var(--navy)}.send{background:var(--green);color:#fff}
+    .summary h2{margin:0 0 15px;font-size:18px;color:var(--navy)}.sum-row{display:flex;justify-content:space-between;gap:15px;border-bottom:1px solid #e5ecef;padding:9px 0}.sum-row span{color:var(--muted)}.sum-row strong{text-align:right}.area{margin:15px 0;background:var(--navy);color:#fff;border-radius:10px;padding:14px}.area small{display:block;color:#c5d6e0}.area b{font-size:24px;color:#ffc078}.info{background:#eef7fb;border-left:4px solid var(--blue);padding:11px 12px;border-radius:5px;font-size:13px;color:#405866;margin:14px 0}.privacy{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--muted);margin:14px 0}.privacy input{width:auto;margin-top:3px}
+    .office{margin-top:12px;width:100%;background:#edf2f5;color:var(--navy)}pre{white-space:pre-wrap;background:#122536;color:#d9e8ef;border-radius:9px;padding:13px;max-height:270px;overflow:auto;font:12px/1.45 ui-monospace,Consolas,monospace}
+    .benefits{margin-top:20px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px}.benefits h2{margin:0 0 13px;color:var(--navy)}.benefit-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.benefit{background:var(--pale);padding:13px;border-radius:9px}.benefit b{display:block;color:var(--blue);margin-bottom:4px}.hidden{display:none!important}.toast{position:fixed;right:18px;bottom:18px;background:var(--navy);color:#fff;border-left:5px solid var(--orange);padding:15px 18px;border-radius:9px;box-shadow:0 9px 30px #0003;max-width:390px;display:none}.toast.show{display:block}
+    @media(max-width:850px){.layout{grid-template-columns:1fr}.summary{position:static}.benefit-grid{grid-template-columns:repeat(2,1fr)}.top-inner,.intro{align-items:flex-start}.steps{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:560px){.top-inner,.intro{flex-direction:column}.choice-grid,.fields,.benefit-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.brand strong{font-size:21px}.panel{padding:17px}}
+    @media print{body{background:white}.top{print-color-adjust:exact}.concept,.nav,.office,.toast{display:none!important}main{margin:14px auto}.layout{grid-template-columns:1fr 280px}.panel,.summary,.benefits{box-shadow:none}.benefits{page-break-before:always}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="top-inner"><div class="brand"><div class="mark">TT</div><div><strong>TECHNO-TEX</strong><small>Siatki i osłony rusztowaniowe z nadrukiem</small></div></div><div class="concept">MAKIETA KONCEPCYJNA — DANE NIE SĄ WYSYŁANE</div></div></header>
+  <main>
+    <div class="intro"><div><h1>Zapytanie o siatkę lub osłonę z nadrukiem</h1><p>Wybierz produkt, podaj parametry i dołącz logo. Formularz przygotuje kompletne podsumowanie dla klienta, biura oraz produkcji.</p></div></div>
+    <div class="steps"><div class="step active" data-step-label="1">1. Produkt</div><div class="step" data-step-label="2">2. Nadruk i pliki</div><div class="step" data-step-label="3">3. Dane i dostawa</div><div class="step" data-step-label="4">4. Podsumowanie</div></div>
+    <div class="layout">
+      <form class="panel" id="form" onsubmit="return false">
+        <section data-step="1">
+          <h2 class="section-title"><span class="num">1</span>Wybierz produkt</h2>
+          <div class="choice-grid">
+            <label class="choice selected"><input type="radio" name="product" value="Siatka rusztowaniowa" checked><strong>Siatka rusztowaniowa</strong><small>Gramatura 70 lub 100 g/m², szerokość 2,60 albo 3,00 m.</small></label>
+            <label class="choice"><input type="radio" name="product" value="Pełna osłona rusztowaniowa"><strong>Pełna osłona rusztowaniowa</strong><small>Gramatura 130 g/m², szerokość 2,60 m, oczka montażowe.</small></label>
+          </div>
+          <div class="fields">
+            <div class="field"><label>Gramatura <span class="req">*</span></label><select id="weight"><option value="70">70 g/m²</option><option value="100">100 g/m²</option></select></div>
+            <div class="field"><label>Szerokość <span class="req">*</span></label><select id="width"><option value="2.6">2,60 m</option><option value="3">3,00 m</option></select></div>
+            <div class="field"><label>Liczba kompletów <span class="req">*</span></label><input id="sets" type="number" min="1" value="1"></div>
+            <div class="field"><label>Kolor materiału</label><select id="color"><option>Biały</option><option>Czerwony</option></select><span class="hint">Dostępność koloru zostanie potwierdzona.</span></div>
+            <div class="field full"><label>Oczekiwany termin realizacji</label><input id="deadline" type="date"><span class="hint">Termin ma charakter orientacyjny i wymaga potwierdzenia przez biuro.</span></div>
+          </div>
+        </section>
+        <section class="hidden" data-step="2">
+          <h2 class="section-title"><span class="num">2</span>Nadruk i pliki</h2>
+          <div class="fields">
+            <div class="field full"><label>Logo lub projekt nadruku <span class="req">*</span></label><div class="upload"><strong>Dodaj plik klienta</strong><span>PDF, SVG, CDR, AI, EPS, PNG lub JPG</span><input id="files" type="file" multiple accept=".pdf,.svg,.cdr,.ai,.eps,.png,.jpg,.jpeg"></div><span class="hint">Po wysłaniu system zachowuje oryginalną nazwę i przypisuje pliki do numeru zapytania.</span></div>
+            <div class="field"><label>Szerokość nadruku</label><input id="printWidth" type="number" min="1" placeholder="np. 220" inputmode="decimal"><span class="hint">cm lub „do ustalenia” w uwagach</span></div>
+            <div class="field"><label>Wysokość nadruku</label><input id="printHeight" type="number" min="1" placeholder="np. 90" inputmode="decimal"><span class="hint">cm</span></div>
+            <div class="field"><label>Liczba kolorów</label><select id="colorsCount"><option>1</option><option>2</option><option>3</option><option>4 lub więcej</option><option>Pełny kolor / do ustalenia</option></select></div>
+            <div class="field"><label>Oznaczenia kolorów</label><input id="colorCodes" placeholder="np. Pantone 186 C, RAL 5015"></div>
+            <div class="field full"><label>Uwagi do projektu</label><textarea id="artNotes" placeholder="Położenie logo, marginesy, powtarzalność, numer telefonu, adres WWW, kolory..."></textarea></div>
+          </div>
+        </section>
+        <section class="hidden" data-step="3">
+          <h2 class="section-title"><span class="num">3</span>Dane klienta i dostawa</h2>
+          <div class="fields">
+            <div class="field"><label>Nazwa firmy <span class="req">*</span></label><input id="company" placeholder="Nazwa firmy"></div>
+            <div class="field"><label>NIP</label><input id="nip" placeholder="0000000000" inputmode="numeric"></div>
+            <div class="field"><label>Osoba kontaktowa <span class="req">*</span></label><input id="person" placeholder="Imię i nazwisko"></div>
+            <div class="field"><label>Telefon <span class="req">*</span></label><input id="phone" type="tel" placeholder="+48 ..."></div>
+            <div class="field full"><label>E-mail <span class="req">*</span></label><input id="email" type="email" placeholder="firma@adres.pl"></div>
+            <div class="field full"><label>Adres do faktury</label><textarea id="invoice" placeholder="Ulica, kod pocztowy, miejscowość"></textarea></div>
+            <div class="field full"><label>Adres dostawy</label><textarea id="delivery" placeholder="Wypełnij, jeśli inny niż adres do faktury"></textarea></div>
+            <div class="field"><label>Forma płatności</label><select id="payment"><option>Proforma / przedpłata</option><option>Pobranie</option><option>Do uzgodnienia</option></select></div>
+            <div class="field"><label>Preferowany kontakt</label><select id="contact"><option>E-mail</option><option>Telefon</option><option>E-mail i telefon</option></select></div>
+          </div>
+        </section>
+        <section class="hidden" data-step="4">
+          <h2 class="section-title"><span class="num">4</span>Sprawdź i wyślij zapytanie</h2>
+          <div class="info">To nie jest automatyczne zamówienie. Po wysłaniu pracownik sprawdza pliki, dostępność materiału, możliwość wykonania nadruku, cenę i termin. Klient otrzymuje projekt oraz ofertę do akceptacji.</div>
+          <div id="finalSummary"></div>
+          <label class="privacy"><input type="checkbox" id="privacy"><span>Wyrażam zgodę na kontakt w sprawie zapytania i przetwarzanie przekazanych danych w celu przygotowania oferty.</span></label>
+        </section>
+        <div class="nav"><button type="button" class="secondary" id="back">Wstecz</button><button type="button" class="primary" id="next">Dalej</button><button type="button" class="send hidden" id="send">Wyślij zapytanie</button></div>
+      </form>
+      <aside class="summary">
+        <h2>Podsumowanie na żywo</h2>
+        <div class="sum-row"><span>Produkt</span><strong id="sProduct">Siatka rusztowaniowa</strong></div>
+        <div class="sum-row"><span>Wariant</span><strong id="sVariant">70 g/m², 2,60 m</strong></div>
+        <div class="sum-row"><span>Komplety</span><strong id="sSets">1</strong></div>
+        <div class="sum-row"><span>Odcinki</span><strong id="sPieces">7 × 14 m</strong></div>
+        <div class="sum-row"><span>Pliki</span><strong id="sFiles">brak</strong></div>
+        <div class="area"><small>Łączna powierzchnia materiału</small><b id="sArea">254,8 m²</b></div>
+        <div class="info">Powierzchnia jest obliczana automatycznie. Cena pojawi się dopiero po weryfikacji nadruku i warunków realizacji.</div>
+        <button type="button" class="office" id="officeBtn">Podgląd danych dla biura</button>
+        <pre id="officeData" class="hidden"></pre>
+        <button type="button" class="office" id="downloadBtn">Pobierz podsumowanie TXT</button>
+      </aside>
+    </div>
+    <section class="benefits"><h2>Co usprawnia taki formularz?</h2><div class="benefit-grid">
+      <div class="benefit"><b>Kompletne zapytanie</b>Klient nie zapomina o wymiarach, liczbie kompletów, kolorze, danych dostawy ani pliku z logo.</div>
+      <div class="benefit"><b>Mniej korespondencji</b>Biuro nie musi kilkukrotnie dopytywać o te same parametry i szukać załączników w różnych wiadomościach.</div>
+      <div class="benefit"><b>Porządek w produkcji</b>Każde zapytanie może otrzymać numer, jednolite podsumowanie i komplet plików przekazywany projektantowi.</div>
+      <div class="benefit"><b>Rozwój etapami</b>Najpierw formularz e-mail, później wycena, PDF, CRM, statusy realizacji i wizualizacja nadruku.</div>
+    </div></section>
+  </main>
+  <div class="toast" id="toast"></div>
+  <script>
+    let step=1; const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+    const formData=()=>{const product=$('input[name=product]:checked').value, width=+$('#width').value, sets=Math.max(1,+$('#sets').value||1);let pieces,area;if(product.startsWith('Pełna')){pieces=5;area=182*sets}else if(width===3){pieces=6;area=252*sets}else{pieces=7;area=254.8*sets}return{product,width,sets,pieces,area,weight:$('#weight').value,color:$('#color').value,files:[...$('#files').files].map(f=>f.name)}};
+    function syncProduct(){const product=$('input[name=product]:checked').value,isCover=product.startsWith('Pełna');$('#weight').innerHTML=isCover?'<option value="130">130 g/m²</option>':'<option value="70">70 g/m²</option><option value="100">100 g/m²</option>';$('#width').innerHTML=isCover?'<option value="2.6">2,60 m</option>':'<option value="2.6">2,60 m</option><option value="3">3,00 m</option>';$('#color').innerHTML=isCover?'<option>Biały</option>':'<option>Biały</option><option>Czerwony</option>';update()}
+    function record(){const d=formData();return `ZAPYTANIE — TECHNO-TEX (MAKIETA)\nProdukt: ${d.product}\nWariant: ${d.weight} g/m², ${d.width.toFixed(2).replace('.',',')} m, kolor ${d.color}\nLiczba kompletów: ${d.sets}\nOdcinki: ${d.pieces*d.sets} szt. × 14 m\nPowierzchnia: ${d.area.toFixed(1).replace('.',',')} m²\nTermin: ${$('#deadline').value||'nie podano'}\nPliki: ${d.files.join(', ')||'brak'}\nNadruk: ${$('#printWidth').value||'?'} × ${$('#printHeight').value||'?'} cm; kolory: ${$('#colorsCount').value}\nOznaczenia kolorów: ${$('#colorCodes').value||'brak'}\nUwagi: ${$('#artNotes').value||'brak'}\n\nKlient: ${$('#company').value||'nie podano'}; NIP ${$('#nip').value||'brak'}\nKontakt: ${$('#person').value||'nie podano'}, ${$('#phone').value||'brak'}, ${$('#email').value||'brak'}\nAdres faktury: ${$('#invoice').value||'nie podano'}\nAdres dostawy: ${$('#delivery').value||'jak do faktury / nie podano'}\nPłatność: ${$('#payment').value}\nPreferowany kontakt: ${$('#contact').value}`}
+    function update(){const d=formData();$('#sProduct').textContent=d.product;$('#sVariant').textContent=`${d.weight} g/m², ${d.width.toFixed(2).replace('.',',')} m, ${d.color.toLowerCase()}`;$('#sSets').textContent=d.sets;$('#sPieces').textContent=`${d.pieces*d.sets} × 14 m`;$('#sArea').textContent=d.area.toFixed(1).replace('.',',')+' m²';$('#sFiles').textContent=d.files.length?d.files.length+' plik(i)':'brak';$('#officeData').textContent=record();$('#finalSummary').innerHTML=`<div class="sum-row"><span>Produkt</span><strong>${d.product}</strong></div><div class="sum-row"><span>Wariant</span><strong>${d.weight} g/m², ${d.width.toFixed(2).replace('.',',')} m</strong></div><div class="sum-row"><span>Powierzchnia</span><strong>${d.area.toFixed(1).replace('.',',')} m²</strong></div><div class="sum-row"><span>Klient</span><strong>${$('#company').value||'nie podano'}</strong></div><div class="sum-row"><span>Pliki</span><strong>${d.files.join(', ')||'brak'}</strong></div>`}
+    function showStep(){ $$('[data-step]').forEach(s=>s.classList.toggle('hidden',+s.dataset.step!==step));$$('[data-step-label]').forEach((s,i)=>{s.classList.toggle('active',i+1===step);s.classList.toggle('done',i+1<step)});$('#back').style.visibility=step===1?'hidden':'visible';$('#next').classList.toggle('hidden',step===4);$('#send').classList.toggle('hidden',step!==4);update();scrollTo({top:0,behavior:'smooth'})}
+    $$('input[name=product]').forEach(i=>i.addEventListener('change',()=>{$$('.choice').forEach(x=>x.classList.toggle('selected',x.querySelector('input').checked));syncProduct()}));$('#form').addEventListener('input',update);$('#form').addEventListener('change',update);$('#next').onclick=()=>{if(step<4){step++;showStep()}};$('#back').onclick=()=>{if(step>1){step--;showStep()}};
+    $('#officeBtn').onclick=()=>{$('#officeData').classList.toggle('hidden');$('#officeBtn').textContent=$('#officeData').classList.contains('hidden')?'Podgląd danych dla biura':'Ukryj dane dla biura'};
+    $('#downloadBtn').onclick=()=>{const blob=new Blob([record()],{type:'text/plain;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='zapytanie_techno_tex_demo.txt';a.click();URL.revokeObjectURL(a.href)};
+    $('#send').onclick=()=>{const t=$('#toast');t.textContent=$('#privacy').checked?'Makieta działa poprawnie. W wersji wdrożeniowej dane trafiłyby do biura, a klient otrzymałby potwierdzenie e-mail.':'Zaznacz zgodę na kontakt. To nadal tylko demonstracja — żadne dane nie zostaną wysłane.';t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
+    syncProduct();showStep();
+  </script>
+</body>
+</html>
