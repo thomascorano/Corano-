@@ -79,7 +79,18 @@ for(let [id,h] of [['height1',1000],['height15',1500],['height2',2000]])$(id).on
 function stats(m,f=1){$('dims').textContent=m.size.map(v=>(v*f).toFixed(1)).join(' × ')+' mm';$('tri').textContent=m.triangles.toLocaleString('pl-PL');$('vol').textContent=(m.volume*f*f*f/1000).toLocaleString('pl-PL',{maximumFractionDigits:1})+' cm³'}
 function renderParts(){let el=$('parts');el.replaceChildren();parts.forEach((p,i)=>{let row=document.createElement('div');row.className='part-row'+(selected===i?' selected':'');let sw=document.createElement('i');sw.className='swatch';sw.style.background=colors[i%colors.length];let info=document.createElement('div');info.className='info';info.tabIndex=0;let strong=document.createElement('strong');strong.textContent='Segment '+String(p.id).padStart(2,'0');let small=document.createElement('small');small.textContent=p.size.map(x=>x.toFixed(1)).join(' × ')+' mm';info.append(strong,small);const click=()=>{view='result';selected=selected===i?-1:i;$('original').classList.remove('active');$('resultView').classList.add('active');$('explode').disabled=false;show(false);renderParts()};info.onclick=click;info.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click()}};let dl=document.createElement('button');dl.textContent='STL';dl.onclick=()=>stlDownload(p,safe(sourceName)+'_'+String(p.id).padStart(2,'0')+'.stl');row.append(sw,info,dl);el.append(row)})}
 function clearResult(){parts=[];result=null;$('shellInfo').hidden=true;$('resultView').disabled=true;$('zip').disabled=true;$('summary').innerHTML='<strong>—</strong><small>Wynik pojawi się po generowaniu</small>';$('explode').value=0;renderParts()}
-function importDemo(){setBusy(true);status('Tworzenie modelu przykładowego…');let kind=$('demo').value;worker.postMessage({type:'demo',kind,name:$('demo').selectedOptions[0].textContent})}
+async function importDemo(){
+ setBusy(true);let kind=$('demo').value;
+ if(kind!=='mary'){status('Tworzenie modelu przykładowego…');worker.postMessage({type:'demo',kind,name:$('demo').selectedOptions[0].textContent});return}
+ status('Wczytywanie przykładowego STL — Mary (2,2 MB)…');
+ try{
+  const response=await fetch(new URL('./examples/Mary_demo.stl',import.meta.url));
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const buffer=await response.arrayBuffer();
+  status('Weryfikacja przykładowej siatki STL…');
+  worker.postMessage({type:'import',buffer,name:'Mary_demo.stl — 1000 mm'},[buffer]);
+ }catch(e){setBusy(false);status('Nie można pobrać przykładu Mary: '+e.message+'. Wybierz inny model lub wczytaj własny STL.',true)}
+}
 function loadFile(f){
  if(!f)return;if(busy)return status('Poczekaj na zakończenie bieżącej operacji.');
  if(f.size>MAX_STL_BYTES)return status('Plik ma '+(f.size/1e6).toFixed(1)+' MB. Limit wynosi 500 MB.',true);
