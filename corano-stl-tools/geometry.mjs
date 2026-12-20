@@ -105,8 +105,8 @@ export function hollowSculpture(s,t,lib,progress=()=>{}){
   return {shell,method:'normal',relaxed,minOffset:min};
  }finally{if(inside)inside.delete();if(inner)inner.delete()}
 }
-export function splitSolid(s,limit,onProgress=()=>{}){
- let b=bounds(s);let counts=b.size.map(v=>Math.max(1,Math.ceil(v/limit-1e-10)));if(counts.reduce((a,b)=>a*b,1)>2048)throw Error('Podział przekracza limit 2048 pól. Zmniejsz model lub zwiększ maksymalny gabaryt.');
+export function splitSolid(s,limit,onProgress=()=>{},markers=null,lib=null){
+ let b=bounds(s);let cutLimit=limit-(markers?.radius||0);let counts=b.size.map(v=>Math.max(1,Math.ceil(v/cutLimit-1e-10)));if(counts.reduce((a,b)=>a*b,1)>2048)throw Error('Podział przekracza limit 2048 pól. Zmniejsz model lub zwiększ maksymalny gabaryt.');
  let pieces=[{s:s.translate([0,0,0]),cell:[0,0,0]}];
  try{
  for(let axis=0;axis<3;axis++){let next=[];let n=counts[axis],normal=[0,0,0];normal[axis]=1;
@@ -114,9 +114,61 @@ export function splitSolid(s,limit,onProgress=()=>{}){
  pieces=next;onProgress(axis+1,pieces.length);
  }
  let vol=pieces.reduce((a,p)=>a+p.s.volume(),0);if(Math.abs(vol-s.volume())>Math.max(s.volume()*0.0001,0.01))throw Error('Kontrola objętości nie powiodła się.');
+ let alignment=markers?addMarkers(pieces,b,counts,markers,lib,onProgress):null;
  let out=pieces.map((p,i)=>{if(p.s.status()!=='NoError')throw Error('Błąd zamknięcia fragmentu.');let m=meshData(p.s);if(m.size.some(v=>v>limit+0.005))throw Error('Fragment przekracza limit.');return {...m,cell:p.cell,id:i+1};});
- return {parts:out,counts,volume:vol};
+ return {parts:out,counts,volume:vol,alignment};
  }finally{for(let p of pieces)try{p.s.delete()}catch{}}
+}
+// Paired registration features, positioned only where both cut faces have material.
+function addMarkers(pieces,b,counts,opts,lib,progress){
+ const M=lib.Manifold, r=opts.radius, gap=opts.clearance, wanted=opts.count, keys=new Map(pieces.map((p,i)=>[p.cell.join(','),i]));
+ const pairs=[], missed=[];let seams=0;
+ const valid=(m)=>m.status()==='NoError'&&!m.isEmpty();
+ const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ for(let i=0;i<pieces.length;i++)for(let axis=0;axis<3;axis++){
+  let a=pieces[i],cell=[...a.cell];cell[axis]++;let j=keys.get(cell.join(','));if(j===undefined)continue;
+  let c=pieces[j],plane=b.min[axis]+b.size[axis]*cell[axis]/counts[axis],tang=[0,1,2].filter(k=>k!==axis);
+  // Face triangles are sampled at centroids and interior barycentric points.
+  let mesh=meshData(a.s),candidates=[],seen=new Set(),hasFace=false,bb=bounds(c.s),aa=bounds(a.s);
+  for(let k=0;k<mesh.indices.length;k+=3){
+   let pts=[0,1,2].map(n=>Array.from(mesh.positions.subarray(mesh.indices[k+n]*3,mesh.indices[k+n]*3+3)));
+   if(pts.some(v=>Math.abs(v[axis]-plane)>.002))continue;
+   hasFace=true;
+   for(let weights of [[1/3,1/3,1/3],[.6,.2,.2],[.2,.6,.2],[.2,.2,.6]]){
+    let p=pts[0].map((_,d)=>pts.reduce((sum,v,n)=>sum+v[d]*weights[n],0));p[axis]=plane;
+    if(tang.some(d=>p[d]<Math.max(aa.min[d],bb.min[d],b.min[d]+b.size[d]*a.cell[d]/counts[d])+r+gap||p[d]>Math.min(aa.max[d],bb.max[d],b.min[d]+b.size[d]*(a.cell[d]+1)/counts[d])-r-gap))continue;
+    let key=tang.map(d=>Math.round(p[d]/Math.max(r,1))).join(',');if(seen.has(key))continue;seen.add(key);candidates.push(p);
+   }
+  }
+  if(!hasFace)continue; // cells touching only at edge or point are not actual joins
+  seams++;progress(4,seams);
+  // Choose spread-out candidates; keep trial count bounded for complex parts.
+  let mid=tang.map(d=>(Math.max(aa.min[d],bb.min[d])+Math.min(aa.max[d],bb.max[d]))/2);
+  let picked=[],tries=0;
+  while(picked.length<wanted&&candidates.length&&tries<48){
+   let idx=0,best=-Infinity;
+   for(let k=0;k<candidates.length;k++){
+    let p=candidates[k],score=picked.length?Math.min(...picked.map(q=>dist(p,q))):-Math.hypot(...tang.map((d,n)=>p[d]-mid[n]));
+    if(score>best){best=score;idx=k}
+   }
+   let p=candidates.splice(idx,1)[0];if(picked.some(q=>dist(p,q)<4*(r+gap)))break;tries++;
+   let ball0=M.sphere(r,24),hole0=M.sphere(r+gap,24),ball=ball0.translate(p),hole=hole0.translate(p);ball0.delete();hole0.delete();
+   let ca=null,cb=null,ma=null,fc=null;
+   try{
+    // At least 99.7% of both half-balls must be inside the existing material.
+    ca=a.s.intersect(hole);cb=c.s.intersect(hole);
+    let half=hole.volume()/2;
+    if(ca.volume()<half*.997||cb.volume()<half*.997)continue;
+    ma=a.s.add(ball);fc=c.s.subtract(hole);
+    if(!valid(ma)||!valid(fc)||ma.volume()-a.s.volume()<ball.volume()*.48||c.s.volume()-fc.volume()<half*.98)continue;
+    let overlap=ma.intersect(fc),ov=overlap.volume();overlap.delete();if(ov>Math.max(.0001,ball.volume()*1e-5))continue;
+    a.s.delete();c.s.delete();a.s=ma;c.s=fc;ma=fc=null;picked.push(p);
+    pairs.push({male:i+1,female:j+1,axis:['X','Y','Z'][axis],center:p,radius:r,clearance:gap});
+   }finally{for(let m of [ca,cb,ma,fc,ball,hole])if(m)m.delete()}
+  }
+  if(picked.length<wanted)missed.push({male:i+1,female:j+1,placed:picked.length,requested:wanted});
+ }
+ return {pairs,missed,seams,radius:r,clearance:gap,count:wanted};
 }
 export function stlWrite(m,local=true,scale=1){
  let n=m.indices.length/3,buf=new ArrayBuffer(84+n*50),dv=new DataView(buf);new Uint8Array(buf,0,20).set(new TextEncoder().encode('CORANO STL Tools'));dv.setUint32(80,n,true);const shift=local?m.min:[0,0,0];

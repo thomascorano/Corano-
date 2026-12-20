@@ -21,3 +21,6 @@ Import STL binarnego/ASCII, proporcjonalna zmiana X/Y/Z w mm, podgląd 3D WebGL,
 Limit pliku: 500 MB i 5 mln trójkątów; maksymalnie 2048 pól rozkroju i 10 m w każdej osi. Metoda adaptacyjna skorupy: do 1,5 mln trójkątów; grubość ścianki przybliżona. Rzeczywista wydajność zależy od pamięci i mocy obliczeniowej urządzenia. Kołki i kołnierze montażowe nie są jeszcze zaimplementowane. Przed drukiem należy zweryfikować segmenty w slicerze.
 
 Licencje bibliotek: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+### v0.6 – pozycjonowanie segmentów
+Opcjonalne pary półkula/gniazdo z regulowaną średnicą, luzem promieniowym i liczbą punktów na styk. Przy wydrążaniu średnica jest ograniczona grubością ścianki. Algorytm sprawdza materiał po obu stronach płaszczyzny cięcia, pozostawia rezerwę gabarytu i raportuje styki z niepełnym pozycjonowaniem. `montaz.json` zawiera identyfikatory par, położenie, promień i luz. Pozycjonowanie nie zastępuje klejenia ani mocowania konstrukcyjnego. Sprawdź pasowanie na próbce.

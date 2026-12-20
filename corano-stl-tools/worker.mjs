@@ -1,5 +1,5 @@
 import Module from './vendor/manifold.js';
-import {stlRead,meshData,bounds,splitSolid,hollowSculpture,demo} from './geometry.mjs';
+import {stlRead,meshData,bounds,splitSolid,hollowSculpture,demo} from './geometry.mjs?v=0.6';
 import {hollowField} from './cavity.mjs';
 let lib,source;
 const ready=Module({locateFile:()=>new URL('./vendor/manifold.wasm',import.meta.url).href}).then(x=>{lib=x;x.setup();postMessage({type:'ready'})}).catch(e=>postMessage({type:'error',message:'Silnik WASM: '+e.message}));
@@ -15,7 +15,7 @@ onmessage=async({data:d})=>{await ready;let temp=null,base=null;try{
   temp=info.shell;
  }else temp=base;
  postMessage({type:'progress',message:'Cięcie wzdłuż osi X / Y / Z…'});
- let result=splitSolid(temp,d.limit,(axis,count)=>postMessage({type:'progress',message:'Zakończono oś '+['','X','Y','Z'][axis]+' • '+count+' segmentów'}));
+ let result=splitSolid(temp,d.limit,(axis,count)=>postMessage({type:'progress',message:axis===4?'Pozycjonowanie półkul • styk '+count:'Zakończono oś '+['','X','Y','Z'][axis]+' • '+count+' segmentów'}),d.markers,lib);
  let model=meshData(temp);
  let shellInfo=info?{method:info.method,pitch:info.pitch,margin:info.margin,relaxed:info.relaxed,minOffset:info.minOffset,wall:d.wall}:null;
  postMessage({type:'result',...result,model,originalVolume:base.volume(),hollow:d.hollow,scale:d.scale,shellInfo},[model.positions.buffer,model.indices.buffer,...result.parts.flatMap(p=>[p.positions.buffer,p.indices.buffer])]);
