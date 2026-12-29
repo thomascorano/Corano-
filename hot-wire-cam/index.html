@@ -1,0 +1,3074 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CORANO HOT-WIRE CAM v1.0.4</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cadBg: '#0f1115',
+            cadPanel: '#181b22',
+            cadBorder: '#2a2f3a',
+            cadOrange: '#ff7a18',
+            cadSky: '#38bdf8',
+            cadGreen: '#22c55e',
+            cadYellow: '#eab308',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0f1115;
+      color: #e5e7eb;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f1115; }
+    ::-webkit-scrollbar-thumb { background: #2a2f3a; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f4656; }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    input[type="number"], select, textarea {
+      background-color: #0f1115;
+      border: 1px solid #2a2f3a;
+      color: #f3f4f6;
+      border-radius: 0.5rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="number"]:focus, select:focus, textarea:focus {
+      border-color: #ff7a18;
+    }
+    input[type="range"] {
+      accent-color: #ff7a18;
+    }
+    .btn-tool {
+      background-color: #1f242e;
+      border: 1px solid #2a2f3a;
+      color: #e5e7eb;
+      transition: all 0.15s;
+    }
+    .btn-tool:hover:not(:disabled) {
+      background-color: #2a303d;
+      border-color: #4b5563;
+      color: #fff;
+    }
+    .btn-tool:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    /* Na pulpicie stopka pozostaje widoczna, a panele przewijają się niezależnie. */
+    @media (min-width: 1024px) {
+      body { height: 100vh; overflow-y: hidden; }
+      body > header, body > footer { flex-shrink: 0; }
+      #camWorkspace > aside { max-height: none; min-height: 0; }
+      #camWorkspace > main { min-height: 0; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-cadBg text-gray-100 select-none">
+
+  <!-- Górny pasek narzędzi (Header) -->
+  <header class="w-full bg-cadPanel border-b border-cadBorder px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-cadOrange/15 border border-cadOrange/40 flex items-center justify-center text-cadOrange font-bold text-sm">
+        HW
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-wide text-white leading-tight">
+          CORANO <span class="text-cadOrange">HOT-WIRE CAM</span> <span class="text-gray-400 text-xs font-mono font-medium">v1.0.4</span>
+        </h1>
+        <p class="text-[10px] text-gray-400 leading-none">HP-GL (.plt) / DXF / .TAP &rarr; G-code Mach2 / GRBL &bull; Bez DRM</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5">
+      <input type="file" id="fileInput" accept=".plt,.PLT,.dxf,.DXF,.tap,.TAP,.gcode,.nc,.txt" class="hidden" />
+      <button id="btnLoadPlt" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-cadSky" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4"/></svg>
+        Wgraj .PLT / .DXF / .TAP
+      </button>
+      <button id="btnSampleTap" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium text-cadOrange border-cadOrange/40">
+        Testowy .TAP
+      </button>
+      <div class="w-px h-5 bg-cadBorder mx-0.5 hidden sm:block"></div>
+      <button id="btnFit" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Dopasuj do formatki">Dopasuj</button>
+      <button id="btnFlipX" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Odbij w poziomie">FlipX</button>
+      <button id="btnFlipY" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Odbij w pionie">FlipY</button>
+      <button id="btnReverse" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Odwróć kierunek cięcia">Odwróć</button>
+      <button id="btnUndo" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Cofnij ostatnią operację" disabled>Cofnij</button>
+      <div class="w-px h-5 bg-cadBorder mx-0.5 hidden sm:block"></div>
+      <button id="btnPlay" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cadGreen/20 text-cadGreen border border-cadGreen/40 hover:bg-cadGreen/30 transition flex items-center gap-1.5">
+        <span id="playIcon">▶</span> <span id="playText">Animacja</span>
+      </button>
+      <label class="hidden sm:flex items-center gap-1.5 text-[11px] text-gray-400 bg-cadBg/60 border border-cadBorder rounded-lg px-2 py-1" title="Prędkość symulacji">
+        <span>Tempo</span>
+        <input type="range" id="animSpeed" min="0.25" max="3" step="0.25" value="1" class="w-16" />
+        <span id="animSpeedVal" class="font-mono text-gray-200 w-7 text-right">1×</span>
+      </label>
+      <button id="btnExportTap" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cadOrange text-white hover:bg-orange-500 transition shadow-sm">
+        Eksport .TAP
+      </button>
+      <button id="btnExportPlt" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium">
+        Eksport .PLT
+      </button>
+    </div>
+  </header>
+
+  <!-- Główny obszar roboczy -->
+  <div id="camWorkspace" class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- Lewy panel: Kontrolki i parametry -->
+    <aside class="w-full lg:w-72 xl:w-80 bg-cadPanel border-b lg:border-b-0 lg:border-r border-cadBorder p-3 overflow-y-auto flex flex-col gap-3 max-h-[42vh] lg:max-h-[calc(100vh-57px)]">
+
+      <!-- 1. Import / Skala HP-GL -->
+      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadSky">1. Import / Skala HP-GL</h2>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label for="scaleInput" class="text-gray-300">Skala (jedn. &rarr; mm):</label>
+          <input type="number" id="scaleInput" value="0.025" step="0.005" min="0.001" max="10" class="w-24 px-2 py-1 text-xs font-mono text-right" />
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="flex flex-col gap-1 text-gray-400">
+            Formatka X (mm)
+            <input type="number" id="sheetW" value="1200" step="10" min="50" class="px-2 py-1 text-xs font-mono" />
+          </label>
+          <label class="flex flex-col gap-1 text-gray-400">
+            Formatka Y (mm)
+            <input type="number" id="sheetH" value="600" step="10" min="50" class="px-2 py-1 text-xs font-mono" />
+          </label>
+        </div>
+      </section>
+
+      <!-- 2. Geometria i Edycja (z Vector Linker) -->
+      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadOrange">2. Geometria</h2>
+        <div class="flex items-center gap-2 text-xs">
+          <input type="number" id="mergeTol" value="0.5" step="0.1" min="0.05" class="w-16 px-2 py-1 text-xs font-mono" />
+          <button id="btnMerge" class="btn-tool flex-1 px-2 py-1.5 rounded-lg text-xs font-medium">Połącz bliskie (mm)</button>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <input type="number" id="densifyStep" value="5.0" step="0.5" min="0.5" class="w-16 px-2 py-1 text-xs font-mono" />
+          <button id="btnDensify" class="btn-tool flex-1 px-2 py-1.5 rounded-lg text-xs font-medium">Zagęść punkty (mm)</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 items-end text-xs pt-1">
+          <label class="flex flex-col gap-1 text-gray-400">
+            Przesuń X
+            <input type="number" id="shiftX" value="15" step="1" class="px-2 py-1 text-xs font-mono" />
+          </label>
+          <label class="flex flex-col gap-1 text-gray-400">
+            Przesuń Y
+            <input type="number" id="shiftY" value="15" step="1" class="px-2 py-1 text-xs font-mono" />
+          </label>
+          <button id="btnShift" class="btn-tool px-2 py-1.5 rounded-lg text-xs font-medium">Przesuń</button>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-1 text-xs">
+          <button id="btnMoveToOrigin" class="btn-tool px-2 py-1.5 rounded-lg text-xs font-medium" title="Ustaw w lewym dolnym rogu formatki (margines 15 mm)">Do (0,0)</button>
+          <button id="btnCenterOnSheet" class="btn-tool px-2 py-1.5 rounded-lg text-xs font-medium" title="Wyśrodkuj grafikę na formatce">Wyśrodkuj</button>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer pt-0.5">
+          <input type="checkbox" id="chkDragGraphic" class="accent-cadOrange rounded" />
+          <span>Przesuwaj grafikę myszą na formatce</span>
+        </label>
+        <label class="flex items-center gap-2 text-xs text-cyan-300 cursor-pointer pt-0.5">
+          <input type="checkbox" id="chkMergeMode" class="accent-cyan-400 rounded" />
+          <span>Tryb: <b>Merge2Points</b> (kliknij 2 punkty)</span>
+        </label>
+        <p id="mergeHint" class="hidden text-[10px] text-cyan-400/90 pl-5 leading-snug">
+          Kliknij punkt na 1. obiekcie, potem na 2. obiekcie, aby połączyć je w 1 kontur.
+        </p>
+      </section>
+
+      <!-- 3. Parametry Gorącego Drutu (CAM) -->
+      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadGreen">3. Parametry Gorącego Drutu</h2>
+        <div class="flex flex-col gap-1 text-xs">
+          <div class="flex justify-between">
+            <label for="kerfRange" class="text-gray-300">Kompensacja rzazu (Kerf):</label>
+            <span class="font-mono text-cadGreen font-semibold"><span id="kerfVal">0.0</span> mm</span>
+          </div>
+          <input type="range" id="kerfRange" min="0" max="5" step="0.1" value="0.0" class="w-full" />
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label for="leadInInput" class="text-gray-300">Wejście/wyjście (Lead-in):</label>
+          <input type="number" id="leadInInput" value="5" step="1" min="0" max="30" class="w-20 px-2 py-1 text-xs font-mono text-right" />
+        </div>
+        <div class="flex flex-col gap-1.5 pt-1 text-xs text-gray-300">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkTopRailMode" checked class="accent-cadGreen rounded" />
+            <span class="font-semibold text-emerald-300">1 ciągła ścieżka G1</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkSingleCutIsland" checked class="accent-cyan-400 rounded" />
+            <span>Wejście i wyjście do wyspy tym samym śladem</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkAutoSort" checked class="accent-cadOrange rounded" />
+            <span>Sortuj: wyspy najpierw + nearest</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkAvoidLetters" checked class="accent-cadSky rounded" />
+            <span>Omijaj inne litery (przejazdy PU)</span>
+          </label>
+          <div class="flex items-center justify-between gap-2 text-xs pl-5">
+            <label for="safeMarginInput" class="text-gray-400">Margines obejścia (mm):</label>
+            <input type="number" id="safeMarginInput" value="15" step="5" min="2" max="100" class="w-16 px-2 py-0.5 text-xs font-mono text-right" />
+          </div>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkShowPU" class="accent-cadSky rounded" />
+            <span>Pokaż przejścia jałowe (PU)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkShowNodes" class="accent-cadOrange rounded" />
+            <span>Pokaż węzły (punkty)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="chkShowNumbers" checked class="accent-cadGreen rounded" />
+            <span>Pokaż numery kolejności</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- 4. Postprocesor Mach2 / Arduino GRBL -->
+      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadYellow">4. Postprocesor (TAP / Arduino)</h2>
+        <label class="flex flex-col gap-1 text-xs text-gray-400">
+          Sterownik / Format
+          <select id="presetSelect" class="px-2 py-1.5 text-xs">
+            <option value="mach2_220">Mach2 (.tap) — F220 zalecane</option>
+            <option value="mach2_100" selected>Mach2 (.tap) — F100</option>
+            <option value="grbl">Arduino GRBL (.gcode)</option>
+            <option value="fluidnc">FluidNC / Mega-5X (.nc)</option>
+          </select>
+        </label>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <label class="flex flex-col gap-1 text-gray-400">
+            Posuw roboczy F
+            <input type="number" id="feedInput" value="100" step="10" min="10" max="3000" class="px-2 py-1 text-xs font-mono" />
+          </label>
+          <label class="flex flex-col gap-1 text-gray-400">
+            Ruch jałowy (PU)
+            <select id="rapidMode" class="px-2 py-1 text-xs">
+              <option value="G0">G0 (szybki)</option>
+              <option value="G1">G1 F600</option>
+            </select>
+          </label>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label for="pwmInput" class="text-gray-400">Moc PWM (GRBL S):</label>
+          <input type="number" id="pwmInput" value="1000" step="50" min="0" max="1000" class="w-20 px-2 py-1 text-xs font-mono text-right" />
+        </div>
+        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer pt-0.5">
+          <input type="checkbox" id="chkSpindleHeat" checked class="accent-cadYellow rounded" />
+          <span>Komendy grzania (M3 / M5)</span>
+        </label>
+      </section>
+    </aside>
+
+    <!-- Środkowy obszar: Interaktywny Canvas 2D -->
+    <main class="flex-1 relative bg-cadBg min-h-[380px] lg:min-h-[calc(100vh-57px)] overflow-hidden">
+      <canvas id="camCanvas"></canvas>
+
+      <!-- Pasek statusu na dole canvasu -->
+      <div class="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="bg-cadPanel/90 backdrop-blur border border-cadBorder rounded-lg px-2.5 py-1 text-[11px] font-mono text-gray-300 flex items-center gap-3">
+          <span>X: <b id="cursorX" class="text-white">0.0</b> mm</span>
+          <span>Y: <b id="cursorY" class="text-white">0.0</b> mm</span>
+          <span class="text-gray-500">|</span>
+          <span>Zoom: <b id="zoomLabel" class="text-cadSky">100%</b></span>
+          <span id="animPhaseBadge" class="hidden px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-semibold"></span>
+        </div>
+        <div class="bg-cadPanel/90 backdrop-blur border border-cadBorder rounded-lg px-2.5 py-1 text-[10px] text-gray-400 flex items-center gap-3">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-cadOrange inline-block"></span> PD (cięcie)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-cyan-400 inline-block"></span> Single-cut (wyspa)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> Mostki / 1 linia G1</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-cadGreen inline-block"></span> Kerf (offset)</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 border-t border-dashed border-cadSky inline-block"></span> PU (jałowy)</span>
+        </div>
+      </div>
+
+      <!-- Informacyjny toast (bez alert) -->
+      <div id="toast" class="absolute top-3 left-1/2 -translate-x-1/2 bg-cadPanel border border-cadOrange/60 text-white text-xs px-4 py-2 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-30">
+        Komunikat
+      </div>
+    </main>
+
+    <!-- Prawy panel: Inspektor, Statystyki i Podgląd G-kodu -->
+    <aside class="w-full lg:w-72 xl:w-80 bg-cadPanel border-t lg:border-t-0 lg:border-l border-cadBorder p-3 flex flex-col gap-3 lg:max-h-[calc(100vh-57px)] overflow-y-auto">
+      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
+        <h2 class="text-[11px] font-bold uppercase tracking-wider text-white">Podsumowanie &amp; Walidacja</h2>
+        <div class="grid grid-cols-2 gap-y-1.5 gap-x-2 text-xs">
+          <span class="text-gray-400">Wymiary (X&times;Y):</span>
+          <span id="statBbox" class="font-mono text-right text-white">0 &times; 0 mm</span>
+          <span class="text-gray-400">Kontury / Wyspy:</span>
+          <span id="statCounts" class="font-mono text-right text-white">0 / 0</span>
+          <span class="text-gray-400">Liczba punktów:</span>
+          <span id="statPoints" class="font-mono text-right text-white">0</span>
+          <span class="text-gray-400">Długość cięcia:</span>
+          <span id="statLength" class="font-mono text-right text-cadOrange font-semibold">0 mm</span>
+          <span class="text-gray-400">Szac. czas cięcia:</span>
+          <span id="statTime" class="font-mono text-right text-cadGreen font-semibold">0:00</span>
+        </div>
+        <div id="validationBox" class="mt-1 p-2 rounded-lg bg-cadGreen/10 border border-cadGreen/30 text-[11px] text-cadGreen leading-snug">
+          OK — geometria mieści się w polu roboczym.
+        </div>
+      </section>
+
+      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2 flex-1 min-h-[220px]">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadSky">Podgląd G-code</h2>
+          <span id="gcodeLines" class="text-[10px] font-mono text-gray-500">0 linii</span>
+        </div>
+        <textarea id="gcodePreview" readonly class="w-full flex-1 min-h-[180px] p-2 text-[11px] font-mono leading-relaxed resize-none text-gray-200"></textarea>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnCopyGcode" class="btn-tool py-1.5 rounded-lg text-xs font-medium">Kopiuj G-code</button>
+          <button id="btnDownloadTapSide" class="py-1.5 rounded-lg text-xs font-semibold bg-cadOrange text-white hover:bg-orange-500 transition">Pobierz plik</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer class="w-full bg-cadPanel border-t border-cadBorder px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
+    <span>&copy; 2026 CORANO-LAB. Wszelkie prawa zastrzeżone.</span>
+    <a href="https://github.com/thomascorano" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-cadSky hover:text-white transition-colors" aria-label="CORANO-LAB na GitHub">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.14.68-3.8-1.34-3.8-1.34-.51-1.3-1.24-1.65-1.24-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.64 1.22 3.28.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.56 0-1.23.44-2.24 1.16-3.03-.12-.29-.5-1.43.11-2.97 0 0 .95-.3 3.1 1.15a10.76 10.76 0 0 1 5.65 0c2.15-1.45 3.09-1.15 3.09-1.15.62 1.54.24 2.68.12 2.97.72.79 1.16 1.8 1.16 3.03 0 4.32-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg>
+      GitHub / thomascorano
+    </a>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // CORANO HOT-WIRE CAM — parser HP-GL, DXF i G-code (.tap) + geometria + Mach2
+    // =========================================================================
+
+    const SAMPLE_GCODE_TEST = `G1 F100
+X5 Y1
+X37.57501 Y37.875
+X33.40002 Y42.35001
+X27.625 Y50.75
+X21.125 Y64.45
+X18.52502 Y72.7
+X16.32501 Y82.97501
+X15 Y95.35001
+X15 Y108.625
+X16.82501 Y121.525
+X18.70001 Y127.625
+X21.42502 Y133.4
+X29.02502 Y143.55
+X36.65002 Y151.025
+X42.25 Y155.35
+X50.92502 Y158.525
+X67.05002 Y162.1
+X76.375 Y163.1
+X85.25 Y162.85
+X92.85001 Y161
+X99.07501 Y157.875
+X104.025 Y154.05
+X107.75 Y150.025
+X112 Y142.65
+X113.125 Y135.45
+X112.275 Y127.7
+X109.85 Y120.25
+X105.95 Y113.975
+X100.375 Y108.35
+X92.97501 Y102.975
+X88.70001 Y100.925
+X84.17502 Y99.72501
+X79.45001 Y99.625
+X74.875 Y100.625
+X70.77502 Y102.7
+X67.45001 Y105.8
+X65.22501 Y109.85
+X64.07501 Y114.5
+X63.90002 Y119.3
+X64.65002 Y123.875
+X66.22501 Y127.825
+X68.27502 Y131.1
+X72.22501 Y135.55
+X74.875 Y137.725
+X75.75 Y137.9
+X76.82501 Y137.95
+X78.45001 Y137.7
+X81.07501 Y136.825
+X83.90002 Y135.55
+X85.07501 Y135.4
+X85.57501 Y135.475
+X86.35001 Y135.925
+X86.92502 Y136.5
+X87.65002 Y137.425
+X88.45001 Y138.3
+X88.65002 Y139.075
+X88.02502 Y140.275
+X83.67502 Y143.575
+X77.55002 Y145.75
+X72.97501 Y145.975
+X70.125 Y145.425
+X65.67502 Y143.3
+X59.22501 Y138.525
+X53.10001 Y131.325
+X51 Y127
+X49.67502 Y122.35
+X49.25 Y112.85
+X51.40002 Y104.05
+X55.20001 Y96.75
+X60 Y91.4
+X66.92502 Y87.675
+X76.90002 Y85.5
+X82.60001 Y85.47501
+X88.45001 Y86.525
+X94.22501 Y88.8
+X99.70001 Y91.95
+X109.05 Y99.05
+X115.4 Y105
+X119.625 Y110.275
+X124.95 Y120.35
+X126.9 Y124.15
+X129.275 Y129.65
+X140.2 Y159.8
+X159.1 Y217.25
+X165.35 Y235.15
+X167.95 Y241.7
+X170.775 Y249.025
+X173.625 Y256.575
+X161.225 Y254.2
+X149.6 Y250.15
+X139.425 Y244.75
+X131.8 Y238.95
+X127.45 Y233.65
+X125.3 Y228.55
+X124.075 Y223.15
+X123.875 Y217.025
+X125.175 Y210.025
+X126.675 Y206.55
+X128.875 Y203.3
+X131.875 Y200.5
+X135.525 Y198.2
+X143.95 Y195.55
+X141.5 Y189.6
+X138.1 Y183.8
+X133.675 Y178.225
+X128.075 Y173.325
+X121.25 Y169.675
+X113.875 Y167.55
+X106.625 Y167.075
+X99.60001 Y168.125
+X92.85001 Y170.6
+X86.65002 Y174.35
+X81.32501 Y179.25
+X77.05002 Y185.25
+X73.85001 Y192.325
+X71.40002 Y200.75
+X69.625 Y210.6
+X69.30002 Y221.2
+X71.10001 Y231.675
+X74.82501 Y241.15
+X79.85001 Y248.925
+X85.22501 Y254.575
+X90.47501 Y258.175
+X97.35001 Y260.925
+X122.225 Y268.75
+X157.125 Y280.275
+X169.25 Y283.85
+X178.275 Y287.1
+X187.225 Y291.9
+X198.325 Y297.25
+X212.25 Y301.75
+X224.175 Y304.75
+X231.15 Y306.45
+X233.8 Y306.65
+X235.35 Y306.6
+X237.15 Y306.5
+X238.75 Y306.35
+X240.175 Y306.175
+X241.375 Y305.975
+X242.525 Y305.7
+X246.275 Y304.325
+X248.5 Y302.975
+X250.125 Y301.525
+X251.575 Y299.775
+X253.325 Y296.025
+X254.025 Y293.4
+X254.125 Y291.45
+X253.875 Y289.7
+X252.225 Y286.1
+X250.525 Y283.975
+X247.925 Y281.4
+X244.45 Y278.675
+X240.825 Y276.475
+X236.775 Y274.675
+X230.5 Y272.975
+X214.175 Y269.05
+X206.625 Y266.2
+X200.25 Y262.7
+X199.025 Y248.55
+X199.225 Y241.675
+X200.025 Y234.425
+X201.5 Y227.125
+X203.725 Y219.075
+X205.625 Y213.175
+X207.725 Y207.075
+X212.525 Y194.35
+X214.8 Y188.8
+X216.8 Y184.275
+X218.675 Y180.325
+X220.4 Y177.05
+X222.2 Y174.05
+X223.35 Y177.75
+X224.375 Y180.05
+X225.175 Y181.775
+X226.575 Y184.55
+X229.3 Y189.825
+X231.1 Y193.3
+X232.375 Y195.775
+X234.625 Y200.275
+X239.125 Y209.275
+X242.375 Y215.75
+X246.075 Y223
+X248.675 Y228
+X250.825 Y231.95
+X253.55 Y236.875
+X256.625 Y242.2
+X261.275 Y249.6
+X271.925 Y264.55
+X277.25 Y270.975
+X282.4 Y276.075
+X293.375 Y284.9
+X298.65 Y289.675
+X304.575 Y294.3
+X311.675 Y298.125
+X317.7 Y300.7
+X322.825 Y302.55
+X331.125 Y303.625
+X339.3 Y302.225
+X341.65 Y301.375
+X342.675 Y300.6
+X343.775 Y299.5
+X344.7 Y298.225
+X345.45 Y296.55
+X346.35 Y293.25
+X346.525 Y291.2
+X346.35 Y289.85
+X344.175 Y286
+X342.85 Y284.675
+X341.975 Y284.025
+X340.875 Y283.325
+X337.25 Y280.975
+X327.85 Y274.4
+X322.675 Y270.7
+X318.45 Y267.725
+X313.6 Y263.05
+X309.525 Y256.55
+X305.85 Y248.775
+X298.75 Y232.225
+X295.125 Y219.35
+X293.55 Y211.4
+X289.925 Y189.025
+X288.35 Y172.775
+X287.525 Y155.75
+X287.8 Y140.125
+X289.35 Y127.125
+X292.175 Y117.45
+X295.175 Y111.125
+X297.45 Y107.675
+X299.35 Y106.025
+X302.975 Y108.3
+X307.825 Y110.175
+X313.85 Y111.35
+X319.6 Y110.725
+X324.075 Y109.1
+X328.275 Y106.025
+X331.65 Y101.8
+X336.425 Y93.47501
+X335.85 Y96.22501
+X334.925 Y100.475
+X334.2 Y107.675
+X334.975 Y130.475
+X335.975 Y143.65
+X337.85 Y156.125
+X341.025 Y167
+X345.025 Y176.875
+X352.925 Y194.35
+X358.625 Y203.325
+X363.05 Y208.75
+X369.025 Y214.425
+X377.225 Y221.325
+X387.125 Y228.6
+X396.15 Y233.15
+X405.375 Y235.15
+X415.85 Y235.575
+X425.1 Y235.225
+X434.55 Y234.1
+X444.25 Y232.275
+X441.925 Y209.875
+X445.9 Y208.925
+X449.425 Y207.1
+X454.475 Y202.7
+X456.475 Y199.375
+X456.75 Y197.025
+X457.075 Y192.875
+X457.475 Y185.725
+X457.325 Y167.4
+X457.325 Y167.4
+X456.4 Y158.425
+X454.9 Y150.625
+X450.725 Y136.825
+X444.325 Y122.5
+X439.55 Y114.45
+X436.325 Y110.625
+X432.35 Y107.275
+X427.525 Y104.55
+X422.2 Y102.675
+X416.825 Y101.8
+X411.85 Y102.075
+X407.65 Y103.55
+X404.25 Y105.825
+X399.8 Y110.6
+X396.575 Y115.6
+X394.55 Y119.825
+X392.825 Y127.775
+X392.85 Y140.075
+X395.025 Y153.675
+X399.25 Y165.525
+X404.625 Y176
+X414.025 Y193.025
+X417.575 Y198.125
+X420.375 Y200.95
+X425.5 Y204.775
+X433.25 Y208.525
+X437.6 Y209.675
+X441.925 Y209.875
+X444.25 Y232.275
+X456.45 Y230
+X467.95 Y226.7
+X472.875 Y225.975
+X479.85 Y225.975
+X483.875 Y226.075
+X488.9 Y227
+X494.8 Y230.35
+X501.2 Y234.3
+X507.2 Y240.9
+X509.1 Y243.175
+X509.725 Y243.8
+X510.175 Y244.25
+X511.525 Y245.275
+X512.975 Y246.075
+X514.575 Y246.65
+X516.2 Y247
+X516.95 Y247.075
+X517.325 Y247.025
+X518.15 Y246.55
+X518.4 Y246.25
+X518.65 Y245.225
+X518.8 Y243.975
+X518.825 Y241.975
+X518.725 Y240.6
+X518.55 Y239.25
+X518.275 Y237.75
+X517.6 Y234.7
+X516.975 Y232.125
+X516.25 Y229.3
+X515.825 Y227.525
+X515.425 Y225.7
+X514.775 Y222.225
+X513.775 Y216.275
+X512 Y204.575
+X509.2 Y185.575
+X506.775 Y168.2
+X505.1 Y155.725
+X503.575 Y143.525
+X502.55 Y133.75
+X501.925 Y126.075
+X501.6 Y120.25
+X501.525 Y115.625
+X501.6 Y111.625
+X501.825 Y108.225
+X502.2 Y105.3
+X502.7 Y102.5
+X504.525 Y103.25
+X505.95 Y104.075
+X508.625 Y106.95
+X520.3 Y120.55
+X534.1 Y132.875
+X538.375 Y136.35
+X539.15 Y136.95
+X539.725 Y137.4
+X540.55 Y138
+X541.975 Y139.05
+X544.15 Y143.8
+X546.325 Y151.975
+X548.6 Y163.45
+X550.975 Y186.8
+X551.325 Y198.475
+X550.975 Y210.65
+X549.8 Y227.175
+X548.3 Y237.8
+X546.575 Y245.8
+X546.3 Y246.85
+X545.875 Y248.35
+X545.475 Y249.725
+X545.9 Y250.95
+X547.7 Y251.325
+X548.875 Y250.875
+X549.8 Y250.575
+X550.6 Y250.3
+X551.775 Y249.875
+X554.65 Y248.725
+X556.375 Y247.9
+X557.475 Y247.25
+X558.175 Y246.775
+X559.4 Y245.625
+X561.575 Y243.125
+X562.925 Y241.675
+X565.1 Y240.175
+X568.85 Y239.65
+X580.575 Y239.5
+X586.6 Y239.475
+X589.25 Y239.425
+X591.775 Y239.35
+X594.05 Y239.3
+X594.75 Y239.875
+X595.15 Y240.5
+X595.75 Y241.225
+X597.025 Y242.6
+X598.825 Y244.125
+X601.7 Y246.125
+X603.675 Y247.375
+X605.55 Y248.525
+X607.7 Y249.775
+X610.15 Y251.225
+X611.025 Y251.7
+X611.375 Y251.775
+X611.5 Y251.75
+X611.85 Y251.65
+X612.95 Y250.8
+X613.325 Y250.275
+X613.75 Y249.375
+X614.2 Y247.75
+X614.4 Y246.05
+X614.4 Y243.325
+X614.025 Y238.525
+X613.8 Y236.25
+X613.6 Y234.575
+X613.275 Y231.875
+X612.525 Y226.075
+X611.5 Y219.25
+X609.925 Y209.175
+X609.875 Y205.85
+X610.3 Y204.775
+X610.825 Y203.925
+X611.475 Y205.025
+X612.65 Y208.5
+X615.35 Y218.55
+X617.3 Y224.475
+X621.125 Y234.125
+X624.125 Y240
+X627.75 Y245.25
+X631.625 Y249.175
+X634.525 Y250.9
+X638.25 Y252.05
+X647.85 Y252.075
+X656.825 Y250.55
+X661.95 Y249.125
+X665.05 Y247.575
+X668.45 Y245.175
+X669.925 Y243.3
+X670.85 Y240.75
+X670.525 Y233.65
+X667.65 Y225.725
+X662.775 Y218.925
+X656.15 Y213.15
+X641.35 Y203.65
+X637.15 Y200.625
+X634.875 Y198.2
+X667.1 Y194.825
+X667.7 Y197.625
+X668.925 Y204.65
+X672.225 Y224.925
+X674.175 Y237.375
+X675.475 Y245.9
+X676.1 Y249.75
+X676.275 Y250.7
+X676.375 Y250.9
+X677.525 Y251.5
+X677.875 Y251.45
+X679.55 Y250.775
+X681.275 Y249.025
+X685.9 Y242.375
+X689.45 Y239.225
+X693.175 Y236.775
+X699.375 Y233.65
+X702.875 Y232.325
+X707.1 Y231.5
+X712.175 Y231.625
+X717.55 Y232.425
+X726.8 Y234.475
+X724.5 Y257.05
+X715.1 Y257.175
+X710.15 Y258.025
+X705.625 Y259.625
+X701.825 Y262.05
+X698.7 Y265.125
+X694.05 Y271.875
+X694.05 Y271.875
+X690.825 Y278.1
+X688.975 Y284.275
+X688.625 Y291.275
+X690.25 Y299.05
+X694.075 Y307.075
+X699.45 Y313.875
+X705.675 Y318.15
+X713.25 Y320.275
+X722.475 Y320.725
+X727.225 Y320.075
+X731.8 Y318.6
+X735.9 Y316.25
+X739.525 Y313.275
+X745.125 Y306.95
+X748.525 Y301.475
+X750.125 Y295.1
+X750.225 Y286.025
+X748.075 Y276.05
+X745.9 Y271.525
+X743.175 Y267.575
+X737.125 Y261.525
+X731.4 Y258.275
+X724.5 Y257.05
+X726.8 Y234.475
+X731.75 Y235
+X736.05 Y235.15
+X738.225 Y234.375
+X738.375 Y232.9
+X737.05 Y231.2
+X734.325 Y227.275
+X732.15 Y223.775
+X730.175 Y220.175
+X728.525 Y216.9
+X726.925 Y213.425
+X725.15 Y209.05
+X722.825 Y202.35
+X720.475 Y193.825
+X718.4 Y184.05
+X717.525 Y179.15
+X716.95 Y175.525
+X716.35 Y171.425
+X728.675 Y170.025
+X731.5 Y178.825
+X734.9 Y186.95
+X742.975 Y200.4
+X750.7 Y210.025
+X759.8 Y220.125
+X766.45 Y226.075
+X769.8 Y228.625
+X775.925 Y232.85
+X782.175 Y236.825
+X791.375 Y241.525
+X803.275 Y246
+X815.375 Y249.05
+X825.275 Y249.775
+X833.525 Y249.025
+X841.025 Y247.675
+X848 Y244.85
+X854.65 Y239.825
+X862.425 Y234.05
+X851.775 Y213.65
+X854.75 Y211.8
+X857.375 Y209.05
+X859.375 Y205.325
+X860.55 Y200.475
+X860.725 Y194.55
+X860.15 Y188.05
+X858.025 Y176.2
+X858.025 Y176.2
+X854.125 Y162.4
+X847.625 Y144.375
+X843.725 Y137.025
+X840.4 Y132.025
+X835.05 Y125.7
+X829.85 Y121.125
+X823.15 Y116.775
+X816.05 Y114.675
+X808.825 Y114.85
+X801.725 Y117
+X798.55 Y118.975
+X795.85 Y121.7
+X792.175 Y129
+X790.325 Y136.025
+X789.175 Y145.25
+X788.85 Y153.7
+X789.725 Y164.3
+X792.75 Y174.75
+X797.15 Y184.05
+X802.025 Y191.775
+X807.625 Y198.725
+X814.3 Y205.475
+X821.925 Y210.875
+X830.125 Y213.825
+X838.125 Y215.025
+X845.325 Y215.25
+X851.775 Y213.65
+X862.425 Y234.05
+X872.3 Y229.325
+X882.65 Y226.975
+X891.55 Y227.575
+X898.85 Y229.15
+X904.8 Y229.95
+X910.075 Y231.075
+X915.15 Y233.95
+X919.825 Y237.75
+X926.825 Y244
+X930.25 Y246.125
+X931.05 Y246.5
+X931.85 Y246.925
+X932.225 Y247.05
+X933.325 Y246.575
+X933.625 Y246.225
+X933.775 Y245.85
+X933.8 Y245.575
+X933.675 Y245
+X933.225 Y242.975
+X932.425 Y239.75
+X931.8 Y237.175
+X929.275 Y228.075
+X920.375 Y197.125
+X913.75 Y174.8
+X900.525 Y129.9
+X896.225 Y113.875
+X895.475 Y110.025
+X895.475 Y110.025
+X895.025 Y107.2
+X894.8 Y105.2
+X894.675 Y103.725
+X894.625 Y102.35
+X903.325 Y107.85
+X911.1 Y112.8
+X918.575 Y118.075
+X925.25 Y123.175
+X933.325 Y127.95
+X941.45 Y130.125
+X949.075 Y130.075
+X955.9 Y128.7
+X961.4 Y126.55
+X965.3 Y123.975
+X968.15 Y121.1
+X972.85 Y114.725
+X976.15 Y108.425
+X977.15 Y105.25
+X977.375 Y103.075
+X977.225 Y100.9
+X976.45 Y93.4
+X975.35 Y88.85001
+X973.775 Y85
+X972.975 Y83.45
+X970.45 Y79.97501
+X967.45 Y76.35001
+X963.775 Y72.775
+X960.1 Y70.75
+X956.675 Y69.925
+X950.65 Y69.875
+X947.825 Y69.95
+X945.975 Y70.05
+X944.475 Y70.22501
+X941.6 Y70.72501
+X938.125 Y71.5
+X936.375 Y72.05
+X936 Y72.4
+X935.725 Y73.05
+X935.725 Y73.525
+X935.825 Y73.97501
+X936.225 Y74.425
+X936.625 Y74.75
+X936.9 Y74.95
+X937.625 Y75.47501
+X939.375 Y76.72501
+X941.075 Y77.95
+X942.8 Y79.2
+X948.05 Y82.675
+X955.65 Y88.075
+X959.45 Y91.7
+X962.225 Y95.8
+X963.4 Y100.2
+X963.05 Y104.575
+X961.55 Y108.575
+X959.175 Y111.825
+X956.275 Y114.1
+X953.075 Y115.425
+X946.875 Y115.95
+X942.175 Y114.7
+X938.9 Y112.8
+X933.75 Y108.025
+X930.125 Y103.125
+X926 Y95.925
+X917.525 Y77.2
+X912.675 Y69.4
+X908.65 Y64.10001
+X905.75 Y60.5
+X900.85 Y55.675
+X893.025 Y48.85001
+X888.025 Y45.2
+X882.75 Y42.175
+X877.475 Y40.2
+X872.475 Y39.125
+X864.225 Y38.55
+X857.075 Y38.5
+X855.175 Y38.52501
+X854.325 Y38.55
+X849 Y38.90001
+X847 Y39.5
+X844.05 Y42.175
+X832.65 Y56.675
+X831.625 Y58.825
+X831.1 Y59.7
+X830.8 Y60.025
+X829.025 Y60.325
+X826.55 Y59
+X821.45 Y54.72501
+X816.825 Y50.325
+X813.6 Y48.075
+X809.525 Y46.175
+X799.325 Y44.10001
+X790.375 Y43.47501
+X780.875 Y43.97501
+X769.975 Y46.125
+X762.8 Y48.8
+X755.125 Y53.2
+X747.4 Y59.60001
+X740.15 Y67.425
+X733.85 Y75.97501
+X728.975 Y84.45
+X725.9 Y92.2
+X724.275 Y98.97501
+X723.5 Y108.85
+X723.35 Y120.55
+X723.5 Y133.725
+X724.925 Y151.45
+X728.675 Y170.025
+X716.35 Y171.425
+X715.65 Y166.4
+X714.925 Y160.475
+X712 Y142.6
+X707.325 Y116.9
+X703.1 Y88.525
+X701.95 Y68.35001
+X702.55 Y56.675
+X702.975 Y48.175
+X702.825 Y40.2
+X702.275 Y26.575
+X702.075 Y21.85001
+X701.975 Y19.15001
+X701.925 Y17.45
+X701.9 Y16.77501
+X701.775 Y15.90001
+X701.55 Y15.47501
+X700.925 Y15.05
+X700.525 Y15
+X699.35 Y15.55
+X697.575 Y17.85001
+X695.35 Y20.25
+X693.475 Y21
+X690.525 Y21.15001
+X688.725 Y21.22501
+X687.85 Y21.425
+X686.625 Y22.15001
+X685.85 Y22.875
+X683.425 Y25.925
+X675.45 Y35.7
+X668.3 Y41.95
+X665.35 Y43.325
+X663.125 Y43.65
+X660.3 Y43.55
+X656.15 Y42.675
+X649.725 Y40.22501
+X647.55 Y39.125
+X646.1 Y38.375
+X645.725 Y38.2
+X644.75 Y38.425
+X644.225 Y39.075
+X644.15 Y39.52501
+X644.3 Y40.85001
+X645 Y45.7
+X648.5 Y70.47501
+X659.225 Y147.975
+X662.95 Y174.1
+X653.2 Y172.75
+X639.375 Y173.175
+X634.875 Y174.05
+X631.9 Y175.275
+X626.85 Y178.25
+X622.25 Y182.1
+X620.875 Y181
+X619.9 Y179.9
+X619.125 Y178.975
+X618.4 Y178
+X617.6 Y176.925
+X614.9 Y171.65
+X606.575 Y153.425
+X603.4 Y145.275
+X601.85 Y140.5
+X600.3 Y135.75
+X600.3 Y135.75
+X598.525 Y129.85
+X595.7 Y116.85
+X595.225 Y105.475
+X594.65 Y97.325
+X593.625 Y86.9
+X592.55 Y75.775
+X590.825 Y58.55
+X589.7 Y47.05
+X589.275 Y43.075
+X589.1 Y41.35001
+X589.05 Y40.875
+X589.05 Y40.77501
+X588.75 Y40.175
+X588.45 Y39.925
+X588.15 Y39.77501
+X587.625 Y39.65001
+X586.825 Y39.47501
+X586.2 Y39.325
+X585.725 Y39.22501
+X577.35 Y38.35001
+X572.925 Y38.825
+X569.775 Y39.90001
+X566.775 Y41.525
+X566.05 Y42.15
+X563.75 Y42.9
+X560.275 Y43.375
+X555.925 Y43.275
+X551.875 Y42.05
+X548.8 Y40.52501
+X546 Y38.875
+X542.475 Y36.75
+X541.375 Y36.05
+X540 Y35.175
+X538.4 Y34.175
+X537.6 Y33.675
+X537.325 Y33.52501
+X537.2 Y33.47501
+X535.75 Y33.95
+X535.475 Y34.325
+X533.8 Y36.875
+X532.075 Y42.325
+X532.1 Y46.10001
+X533.325 Y51.875
+X533.875 Y54.275
+X534.3 Y56.8
+X534.725 Y60.15
+X534.975 Y62.4
+X535.225 Y65.05
+X535.575 Y68.9
+X536.025 Y74.075
+X536.925 Y84.3
+X537.6 Y91.8
+X538 Y96.05
+X538.4 Y99.825
+X538.925 Y104.825
+X539.6 Y110.825
+X540.35 Y117.175
+X539.725 Y116.925
+X537.125 Y114.9
+X535.65 Y113.275
+X532.6 Y108.95
+X527.725 Y100.9
+X525.225 Y96.15
+X522.975 Y91.125
+X521.2 Y86.55
+X519.85 Y82.325
+X518.475 Y77.2
+X516.375 Y69.575
+X512.65 Y60.175
+X507.475 Y51.95
+X502.725 Y46.3
+X499.825 Y43.65
+X496.425 Y41.7
+X490.1 Y38.375
+X481.975 Y35.175
+X473.8 Y34.05
+X466.3 Y35.375
+X459.875 Y38.825
+X454.925 Y42.97501
+X449.25 Y49.97501
+X445.275 Y58.175
+X440.675 Y50.55
+X434.675 Y43.875
+X427.3 Y38.27501
+X418.625 Y33.97501
+X408.8 Y31.05
+X398.6 Y29.55
+X388.825 Y29.35001
+X380.35 Y30.40001
+X373.8 Y32.625
+X368.825 Y35.7
+X361.575 Y43.22501
+X355.125 Y51.025
+X349.4 Y59.25
+X345.075 Y68.05
+X342.35 Y75.10001
+X340.8 Y79.175
+X340.45 Y79.775
+X340.15 Y78.85001
+X339.8 Y77.275
+X339.25 Y73.325
+X338.1 Y65.125
+X336.55 Y57.525
+X334.125 Y49.3
+X330.95 Y42.65
+X327.95 Y38.075
+X323.55 Y33
+X320.025 Y29.72501
+X314.575 Y26.10001
+X306.925 Y22.97501
+X297.75 Y21.05
+X288.05 Y20.72501
+X279.125 Y21.925
+X271.85 Y24.425
+X265.575 Y27.97501
+X259.475 Y32.5
+X253.75 Y38.8
+X248.95 Y47.3
+X245.5 Y56.125
+X243.7 Y64.025
+X243.275 Y74.05
+X244.875 Y104.8
+X248.35 Y131.425
+X254.45 Y161.975
+X258.6 Y177.075
+X263.125 Y191.025
+X271.575 Y213.5
+X276.575 Y225.275
+X278.25 Y229.4
+X275.225 Y225.775
+X271.775 Y221.95
+X266.875 Y215.4
+X260.9 Y205.375
+X254.6 Y192.6
+X248.725 Y178.125
+X243.225 Y162.975
+X233.525 Y134.375
+X227.875 Y114.775
+X225.175 Y103.7
+X218.9 Y78.375
+X214.625 Y62.75
+X212.275 Y53.7
+X210.625 Y46.75
+X209.675 Y42.45
+X208.7 Y37.75
+X207.575 Y32.10001
+X206.925 Y28.52501
+X206.75 Y27.60001
+X206.675 Y27.375
+X206.5 Y26.925
+X206.4 Y26.77501
+X206.15 Y26.575
+X205.65 Y26.375
+X205.175 Y26.25
+X204.425 Y26.10001
+X203.15 Y25.90001
+X201.525 Y25.7
+X200.1 Y25.55
+X198.6 Y25.40001
+X197 Y25.425
+X193.3 Y26.45
+X186.4 Y28.8
+X177.45 Y30.40001
+X168.2 Y29.325
+X160.925 Y27.22501
+X155.825 Y25.60001
+X153.875 Y25.02501
+X152.725 Y24.65001
+X151.275 Y24.075
+X148.875 Y22.675
+X147.2 Y21.8
+X146.25 Y21.5
+X145.525 Y21.425
+X143.7 Y21.925
+X142.425 Y22.925
+X141.325 Y24.175
+X140.475 Y25.675
+X139.975 Y27.45
+X140.325 Y31.3
+X141.35 Y33.65001
+X143.525 Y37
+X144.9 Y38.8
+X147.275 Y41.775
+X152.375 Y47.825
+X157.05 Y53.25
+X161.4 Y58.2
+X167.725 Y82.275
+X170.125 Y90.9
+X171.75 Y96.275
+X174.05 Y103.65
+X176.175 Y110.45
+X177.4 Y114.775
+X178.7 Y119.875
+X181.05 Y130
+X183.25 Y140.075
+X184.7 Y147.35
+X185.425 Y151.35
+X185.8 Y153.825
+X186 Y155.9
+X186.1 Y157.8
+X186.05 Y159.625
+X185.975 Y160.9
+X185.8 Y162.625
+X185.7 Y163.925
+X185.625 Y165.525
+X185.525 Y167.975
+X185.45 Y171.425
+X185.4 Y175.875
+X185.3 Y179.4
+X185.15 Y183.425
+X184.875 Y190.25
+X184.275 Y202.675
+X183.1 Y223.375
+X182.75 Y230.5
+X182.675 Y233.575
+X181.05 Y230.4
+X179.625 Y225.075
+X175.875 Y204.775
+X171.6 Y179.4
+X169.5 Y164.35
+X166.7 Y147.7
+X162.6 Y130.175
+X157.925 Y113.075
+X149.15 Y83.875
+X141.425 Y63.4
+X139.075 Y57.425
+X135.075 Y50.425
+X127.1 Y39.175
+X121.125 Y32.925
+X113.8 Y27.5
+X105.175 Y23.625
+X95.625 Y21.35001
+X85.625 Y20.575
+X75.67502 Y21.175
+X66.17502 Y22.97501
+X57.40002 Y25.8
+X49.57501 Y29.375
+X42.90002 Y33.47501
+X37.57501 Y37.875
+X37.57501 Y37.875
+X1 Y5
+X0 Y0`;
+
+    // Stan aplikacji
+    let contours = [];
+    let historyStack = [];
+    let rawPltText = null; // aktualne źródło PLT; null dla DXF / G-code
+    let railVisualSegments = [];
+
+    // Widok Canvas
+    let cam = {
+      panX: 80,
+      panY: 500,
+      zoom: 0.75,
+      isDragging: false,
+      isDraggingGraphic: false,
+      dragStartX: 0,
+      dragStartY: 0,
+      dragWorldX: 0,
+      dragWorldY: 0,
+    };
+
+    // Stan animacji
+    let anim = {
+      running: false,
+      rafId: null,
+      segments: [],
+      segIndex: 0,
+      segProgress: 0,
+      lastTime: 0,
+    };
+
+    // Referencje DOM
+    const canvas = document.getElementById('camCanvas');
+    const ctx = canvas.getContext('2d');
+    const scaleInput = document.getElementById('scaleInput');
+    const sheetWInput = document.getElementById('sheetW');
+    const sheetHInput = document.getElementById('sheetH');
+    const kerfRange = document.getElementById('kerfRange');
+    const kerfVal = document.getElementById('kerfVal');
+    const leadInInput = document.getElementById('leadInInput');
+    const chkAutoSort = document.getElementById('chkAutoSort');
+    const chkAvoidLetters = document.getElementById('chkAvoidLetters');
+    const safeMarginInput = document.getElementById('safeMarginInput');
+    const chkSingleCutIsland = document.getElementById('chkSingleCutIsland');
+    const chkTopRailMode = document.getElementById('chkTopRailMode');
+    const chkShowPU = document.getElementById('chkShowPU');
+    const chkShowNodes = document.getElementById('chkShowNodes');
+    const chkShowNumbers = document.getElementById('chkShowNumbers');
+    const chkDragGraphic = document.getElementById('chkDragGraphic');
+    const chkMergeMode = document.getElementById('chkMergeMode');
+    const mergeHint = document.getElementById('mergeHint');
+    let mergeSelection = null; // { cIdx, ptIdx, pt }
+    const presetSelect = document.getElementById('presetSelect');
+    const feedInput = document.getElementById('feedInput');
+    const rapidMode = document.getElementById('rapidMode');
+    const pwmInput = document.getElementById('pwmInput');
+    const chkSpindleHeat = document.getElementById('chkSpindleHeat');
+    const gcodePreview = document.getElementById('gcodePreview');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2400);
+    }
+
+    // =========================================================================
+    // 1. PARSER HP-GL (.plt)
+    // =========================================================================
+    function parseHPGL(text, scale) {
+      const result = [];
+      let current = null;
+      const cmds = text.replace(/\r?\n/g, ' ').split(';');
+      const numRegex = /-?\d+(\.\d+)?/g;
+
+      for (let raw of cmds) {
+        const cmd = raw.trim().toUpperCase();
+        if (!cmd) continue;
+        const op = cmd.slice(0, 2);
+        const argsStr = cmd.slice(2);
+
+        if (op === 'PU') {
+          const nums = (argsStr.match(numRegex) || []).map(Number);
+          if (current && current.points.length > 1) {
+            result.push(finalizeContour(current));
+          }
+          current = null;
+          if (nums.length >= 2) {
+            const x = nums[nums.length - 2] * scale;
+            const y = nums[nums.length - 1] * scale;
+            current = { points: [{ x, y }], closed: false, isIsland: false, offsetPoints: [] };
+          }
+        } else if (op === 'PD') {
+          const nums = (argsStr.match(numRegex) || []).map(Number);
+          if (!current) {
+            current = { points: [], closed: false, isIsland: false, offsetPoints: [] };
+          }
+          for (let i = 0; i + 1 < nums.length; i += 2) {
+            const x = nums[i] * scale;
+            const y = nums[i + 1] * scale;
+            const last = current.points[current.points.length - 1];
+            if (!last || Math.hypot(x - last.x, y - last.y) > 1e-4) {
+              current.points.push({ x, y });
+            }
+          }
+        } else if (op === 'SP' || op === 'IN' || op === 'LT') {
+          if (op === 'SP' && argsStr.trim() === '0' && current && current.points.length > 1) {
+            result.push(finalizeContour(current));
+            current = null;
+          }
+        }
+      }
+      if (current && current.points.length > 1) {
+        result.push(finalizeContour(current));
+      }
+      return result;
+    }
+
+    function finalizeContour(c) {
+      if (c.points.length >= 3) {
+        const first = c.points[0];
+        const last = c.points[c.points.length - 1];
+        c.closed = Math.hypot(first.x - last.x, first.y - last.y) < 0.2;
+      } else {
+        c.closed = false;
+      }
+      return c;
+    }
+
+    // =========================================================================
+    // 1A. PARSER G-CODE (.tap / .gcode / .nc)
+    // =========================================================================
+    function parseGCode(text) {
+      const result = [];
+      let current = null;
+      let curX = 0, curY = 0;
+      let mode = 'G1';
+      const lines = text.split(/\r?\n/);
+
+      for (let raw of lines) {
+        const line = raw.replace(/\(.*?\)/g, '').replace(/;.*$/, '').trim().toUpperCase();
+        if (!line) continue;
+
+        if (/\bG0\b|\bG00\b/.test(line)) mode = 'G0';
+        else if (/\bG1\b|\bG01\b/.test(line)) mode = 'G1';
+
+        const mx = line.match(/X\s*(-?\d+(?:\.\d+)?)/);
+        const my = line.match(/Y\s*(-?\d+(?:\.\d+)?)/);
+        if (!mx && !my) continue;
+
+        const nx = mx ? parseFloat(mx[1]) : curX;
+        const ny = my ? parseFloat(my[1]) : curY;
+
+        if (mode === 'G0') {
+          if (current && current.points.length > 1) result.push(finalizeContour(current));
+          current = { points: [{ x: nx, y: ny }], closed: false, isIsland: false, offsetPoints: [] };
+        } else {
+          if (!current) current = { points: [], closed: false, isIsland: false, offsetPoints: [] };
+          const last = current.points[current.points.length - 1];
+          if (!last || Math.hypot(nx - last.x, ny - last.y) > 1e-4) {
+            current.points.push({ x: nx, y: ny });
+          }
+        }
+        curX = nx;
+        curY = ny;
+      }
+      if (current && current.points.length > 1) {
+        result.push(finalizeContour(current));
+      }
+      return result;
+    }
+
+    // =========================================================================
+    // 1B. PARSER DXF (LINE, LWPOLYLINE, POLYLINE, CIRCLE, ARC)
+    // =========================================================================
+    function parseDXF(text) {
+      const lines = text.split(/\r?\n/);
+      const pairs = [];
+      for (let i = 0; i + 1 < lines.length; i += 2) {
+        const code = parseInt(lines[i].trim(), 10);
+        const val = lines[i + 1].trim();
+        if (!isNaN(code)) pairs.push({ code, val });
+      }
+
+      const result = [];
+      let inEntities = false;
+      let i = 0;
+
+      while (i < pairs.length) {
+        const p = pairs[i];
+        if (p.code === 2 && p.val.toUpperCase() === 'ENTITIES') {
+          inEntities = true;
+          i++;
+          continue;
+        }
+        if (inEntities && p.code === 0 && p.val.toUpperCase() === 'ENDSEC') {
+          break;
+        }
+        if (!inEntities) {
+          i++;
+          continue;
+        }
+
+        if (p.code === 0) {
+          const type = p.val.toUpperCase();
+          i++;
+
+          if (type === 'LINE') {
+            let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+            while (i < pairs.length && pairs[i].code !== 0) {
+              const e = pairs[i++];
+              if (e.code === 10) x1 = parseFloat(e.val) || 0;
+              else if (e.code === 20) y1 = parseFloat(e.val) || 0;
+              else if (e.code === 11) x2 = parseFloat(e.val) || 0;
+              else if (e.code === 21) y2 = parseFloat(e.val) || 0;
+            }
+            if (Math.hypot(x2 - x1, y2 - y1) > 1e-4) {
+              result.push({ points: [{ x: x1, y: y1 }, { x: x2, y: y2 }], closed: false, isIsland: false, offsetPoints: [] });
+            }
+            continue;
+          }
+
+          if (type === 'LWPOLYLINE') {
+            const pts = [];
+            let closed = false;
+            let curX = null;
+            while (i < pairs.length && pairs[i].code !== 0) {
+              const e = pairs[i++];
+              if (e.code === 70) closed = (parseInt(e.val, 10) & 1) === 1;
+              else if (e.code === 10) curX = parseFloat(e.val) || 0;
+              else if (e.code === 20 && curX !== null) {
+                pts.push({ x: curX, y: parseFloat(e.val) || 0 });
+                curX = null;
+              }
+            }
+            if (pts.length > 1) {
+              if (closed && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) > 0.05) {
+                pts.push({ ...pts[0] });
+              }
+              result.push(finalizeContour({ points: pts, closed, isIsland: false, offsetPoints: [] }));
+            }
+            continue;
+          }
+
+          if (type === 'POLYLINE') {
+            let closed = false;
+            while (i < pairs.length && pairs[i].code !== 0) {
+              const e = pairs[i++];
+              if (e.code === 70) closed = (parseInt(e.val, 10) & 1) === 1;
+            }
+            const pts = [];
+            while (i < pairs.length) {
+              if (pairs[i].code === 0) {
+                const sub = pairs[i].val.toUpperCase();
+                if (sub === 'SEQEND') { i++; break; }
+                if (sub === 'VERTEX') {
+                  i++;
+                  let vx = 0, vy = 0;
+                  while (i < pairs.length && pairs[i].code !== 0) {
+                    const e = pairs[i++];
+                    if (e.code === 10) vx = parseFloat(e.val) || 0;
+                    else if (e.code === 20) vy = parseFloat(e.val) || 0;
+                  }
+                  pts.push({ x: vx, y: vy });
+                  continue;
+                }
+                break;
+              }
+              i++;
+            }
+            if (pts.length > 1) {
+              if (closed && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) > 0.05) {
+                pts.push({ ...pts[0] });
+              }
+              result.push(finalizeContour({ points: pts, closed, isIsland: false, offsetPoints: [] }));
+            }
+            continue;
+          }
+
+          if (type === 'CIRCLE' || type === 'ARC') {
+            let cx = 0, cy = 0, r = 0, startAng = 0, endAng = 360;
+            while (i < pairs.length && pairs[i].code !== 0) {
+              const e = pairs[i++];
+              if (e.code === 10) cx = parseFloat(e.val) || 0;
+              else if (e.code === 20) cy = parseFloat(e.val) || 0;
+              else if (e.code === 40) r = parseFloat(e.val) || 0;
+              else if (e.code === 50) startAng = parseFloat(e.val) || 0;
+              else if (e.code === 51) endAng = parseFloat(e.val) || 0;
+            }
+            if (r > 0) {
+              if (type === 'ARC' && endAng < startAng) endAng += 360;
+              const segs = type === 'CIRCLE' ? 36 : Math.max(8, Math.round((endAng - startAng) / 10));
+              const pts = [];
+              for (let s = 0; s <= segs; s++) {
+                const rad = ((startAng + (endAng - startAng) * (s / segs)) * Math.PI) / 180;
+                pts.push({ x: cx + Math.cos(rad) * r, y: cy + Math.sin(rad) * r });
+              }
+              result.push(finalizeContour({ points: pts, closed: type === 'CIRCLE', isIsland: false, offsetPoints: [] }));
+            }
+            continue;
+          }
+          continue;
+        }
+        i++;
+      }
+
+      const joined = [];
+      const openSegs = result.filter(c => !c.closed && c.points.length === 2);
+      const others = result.filter(c => c.closed || c.points.length !== 2);
+      const tol = 0.05;
+
+      while (openSegs.length > 0) {
+        let cur = openSegs.shift().points.slice();
+        let merged = true;
+        while (merged) {
+          merged = false;
+          const tail = cur[cur.length - 1];
+          for (let j = 0; j < openSegs.length; j++) {
+            const s = openSegs[j].points;
+            if (Math.hypot(tail.x - s[0].x, tail.y - s[0].y) < tol) {
+              cur.push(s[1]);
+              openSegs.splice(j, 1);
+              merged = true;
+              break;
+            }
+            if (Math.hypot(tail.x - s[1].x, tail.y - s[1].y) < tol) {
+              cur.push(s[0]);
+              openSegs.splice(j, 1);
+              merged = true;
+              break;
+            }
+          }
+        }
+        joined.push(finalizeContour({ points: cur, closed: false, isIsland: false, offsetPoints: [] }));
+      }
+      return [...others, ...joined];
+    }
+
+    // =========================================================================
+    // 2. GEOMETRIA: POLE, ZAGNIEŻDŻENIE (WYSPY), OFFSET (KERF), SORTOWANIE
+    // =========================================================================
+    function signedArea(pts) {
+      let area = 0;
+      const n = pts.length;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+      }
+      return area / 2;
+    }
+
+    // Vector Linker: CheckObjectDirection (zwraca 1 dla CCW, -1 dla CW)
+    function checkObjectDirection(pts) {
+      return signedArea(pts) >= 0 ? 1 : -1;
+    }
+
+    // Vector Linker: Merge2Points — łączy 2 kontury w 1 przez podwójny mostek (from -> to -> kontur B -> to -> from)
+    function mergeTwoContoursByPoints(cIdxA, ptIdxA, cIdxB, ptIdxB) {
+      if (cIdxA === cIdxB) {
+        showToast('Wybierz punkty na dwóch różnych obiektach.');
+        return false;
+      }
+      const cA = contours[cIdxA];
+      const cB = contours[cIdxB];
+      if (!cA || !cB || cA.points.length < 2 || cB.points.length < 2) return false;
+
+      pushUndo();
+      const ptsA = cA.points;
+      const ptsB = cB.points;
+      const isClosedB = cB.closed && Math.hypot(ptsB[0].x - ptsB[ptsB.length - 1].x, ptsB[0].y - ptsB[ptsB.length - 1].y) < 0.2;
+      const workB = isClosedB ? ptsB.slice(0, -1) : ptsB.slice();
+
+      // Rotacja konturu B, aby zaczynał się od klikniętego punktu ptIdxB
+      const bStartIdx = Math.min(ptIdxB, workB.length - 1);
+      const rotatedB = [];
+      for (let i = 0; i < workB.length; i++) {
+        rotatedB.push({ ...workB[(bStartIdx + i) % workB.length] });
+      }
+      if (isClosedB) {
+        rotatedB.push({ ...rotatedB[0] });
+      } else {
+        for (let i = workB.length - 2; i >= 0; i--) {
+          rotatedB.push({ ...workB[(bStartIdx + i) % workB.length] });
+        }
+      }
+
+      const ptA = { ...ptsA[ptIdxA] };
+      const mergedPts = [
+        ...ptsA.slice(0, ptIdxA + 1).map(p => ({ ...p })),
+        ...rotatedB,
+        ptA,
+        ...ptsA.slice(ptIdxA + 1).map(p => ({ ...p })),
+      ];
+
+      cA.points = mergedPts;
+      cA.closed = cA.closed;
+      contours.splice(cIdxB, 1);
+      recomputeCAM();
+      showToast(`Merge2Points: połączono obiekty w 1 kontur (pozostało: ${contours.length}).`);
+      return true;
+    }
+
+    function findNearestVertex(worldPt, maxDistPx = 18) {
+      const maxDistWorld = maxDistPx / Math.max(0.05, cam.zoom);
+      let best = null;
+      contours.forEach((c, cIdx) => {
+        c.points.forEach((p, ptIdx) => {
+          const d = Math.hypot(p.x - worldPt.x, p.y - worldPt.y);
+          if (d <= maxDistWorld && (!best || d < best.d)) {
+            best = { cIdx, ptIdx, pt: { x: p.x, y: p.y }, d };
+          }
+        });
+      });
+      return best;
+    }
+
+    function pointInPolygon(pt, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].x, yi = poly[i].y;
+        const xj = poly[j].x, yj = poly[j].y;
+        const intersect = ((yi > pt.y) !== (yj > pt.y))
+          && (pt.x < ((xj - xi) * (pt.y - yi)) / ((yj - yi) || 1e-12) + xi);
+        if (intersect) inside = !inside;
+      }
+      return inside;
+    }
+
+    function computeOffsetPolygon(pts, offsetDist, closed) {
+      if (!offsetDist || Math.abs(offsetDist) < 1e-4 || pts.length < 3) return pts.map(p => ({ ...p }));
+      const work = closed && Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].y - pts[pts.length - 1].y) < 0.05
+        ? pts.slice(0, -1)
+        : pts;
+      const n = work.length;
+      if (n < 3) return pts.map(p => ({ ...p }));
+
+      const area = signedArea(work);
+      const sign = area >= 0 ? 1 : -1;
+      const out = [];
+
+      for (let i = 0; i < n; i++) {
+        const prev = work[(i - 1 + n) % n];
+        const curr = work[i];
+        const next = work[(i + 1) % n];
+
+        let dx1 = curr.x - prev.x, dy1 = curr.y - prev.y;
+        let len1 = Math.hypot(dx1, dy1) || 1;
+        dx1 /= len1; dy1 /= len1;
+
+        let dx2 = next.x - curr.x, dy2 = next.y - curr.y;
+        let len2 = Math.hypot(dx2, dy2) || 1;
+        dx2 /= len2; dy2 /= len2;
+
+        const n1x = dy1 * sign, n1y = -dx1 * sign;
+        const n2x = dy2 * sign, n2y = -dx2 * sign;
+
+        let bx = n1x + n2x, by = n1y + n2y;
+        let blen = Math.hypot(bx, by);
+        if (blen < 1e-4) {
+          out.push({ x: curr.x + n1x * offsetDist, y: curr.y + n1y * offsetDist });
+        } else {
+          bx /= blen; by /= blen;
+          const dot = Math.max(0.35, bx * n1x + by * n1y);
+          const scale = Math.min(2.2, 1 / dot) * offsetDist;
+          out.push({ x: curr.x + bx * scale, y: curr.y + by * scale });
+        }
+      }
+      if (closed) out.push({ ...out[0] });
+      return out;
+    }
+
+    function recomputeCAM() {
+      const kerf = parseFloat(kerfRange.value) || 0;
+      const halfKerf = kerf / 2;
+
+      contours.forEach(c => {
+        c.isIsland = false;
+        c.depth = 0;
+        c.parentIdx = -1;
+        c.entryPt = null;
+      });
+
+      for (let i = 0; i < contours.length; i++) {
+        if (!contours[i].closed) continue;
+        const testPt = contours[i].points[0];
+        let depth = 0;
+        let parentIdx = -1;
+        let minParentArea = Infinity;
+        for (let j = 0; j < contours.length; j++) {
+          if (i === j || !contours[j].closed) continue;
+          if (pointInPolygon(testPt, contours[j].points)) {
+            depth++;
+            const a = Math.abs(signedArea(contours[j].points));
+            if (a < minParentArea) {
+              minParentArea = a;
+              parentIdx = j;
+            }
+          }
+        }
+        contours[i].depth = depth;
+        contours[i].isIsland = (depth % 2 === 1);
+        contours[i].parentIdx = contours[i].isIsland ? parentIdx : -1;
+      }
+
+      if (chkAutoSort.checked && contours.length > 1) {
+        const islands = contours.filter(c => c.isIsland);
+        const outers = contours.filter(c => !c.isIsland);
+        const sortNearest = (list, startPt) => {
+          const remaining = [...list];
+          const sorted = [];
+          let cur = startPt;
+          while (remaining.length > 0) {
+            let bestIdx = 0, bestDist = Infinity;
+            for (let i = 0; i < remaining.length; i++) {
+              const p = remaining[i].points[0];
+              const d = Math.hypot(p.x - cur.x, p.y - cur.y);
+              if (d < bestDist) { bestDist = d; bestIdx = i; }
+            }
+            const nextC = remaining.splice(bestIdx, 1)[0];
+            sorted.push(nextC);
+            cur = nextC.points[nextC.points.length - 1];
+          }
+          return sorted;
+        };
+        const sIslands = sortNearest(islands, { x: 0, y: 0 });
+        const lastPt = sIslands.length ? sIslands[sIslands.length - 1].points[sIslands[sIslands.length - 1].points.length - 1] : { x: 0, y: 0 };
+        const sOuters = sortNearest(outers, lastPt);
+        contours = [...sIslands, ...sOuters];
+      }
+
+      contours.forEach(c => {
+        if (kerf > 0 && c.closed) {
+          const dir = c.isIsland ? -halfKerf : halfKerf;
+          c.offsetPoints = computeOffsetPolygon(c.points, dir, true);
+        } else {
+          c.offsetPoints = c.points.map(p => ({ ...p }));
+        }
+      });
+
+      contours.forEach((c, idx) => {
+        c.parentIdx = -1;
+        c.entryPt = null;
+        if (!c.isIsland) return;
+        const islPts = (c.offsetPoints && c.offsetPoints.length > 1) ? c.offsetPoints : c.points;
+        if (!islPts.length) return;
+        const p0 = islPts[0];
+
+        let bestParentIdx = -1;
+        let minArea = Infinity;
+        for (let j = 0; j < contours.length; j++) {
+          if (j === idx || !contours[j].closed || contours[j].isIsland) continue;
+          if (pointInPolygon(p0, contours[j].points)) {
+            const a = Math.abs(signedArea(contours[j].points));
+            if (a < minArea) { minArea = a; bestParentIdx = j; }
+          }
+        }
+        c.parentIdx = bestParentIdx;
+        if (bestParentIdx < 0) return;
+        const bestParent = contours[bestParentIdx];
+        const pPts = (bestParent.offsetPoints && bestParent.offsetPoints.length > 1) ? bestParent.offsetPoints : bestParent.points;
+        let bestPt = pPts[0], bestDist = Infinity;
+        for (let k = 0; k < pPts.length; k++) {
+          const d = Math.hypot(pPts[k].x - p0.x, pPts[k].y - p0.y);
+          if (d < bestDist) { bestDist = d; bestPt = pPts[k]; }
+        }
+        c.entryPt = { x: bestPt.x, y: bestPt.y };
+      });
+
+      buildGcodeAndStats();
+      buildAnimationSegments();
+      draw();
+    }
+
+    function getBoundingBox(list) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      list.forEach(c => {
+        c.points.forEach(p => {
+          if (p.x < minX) minX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y > maxY) maxY = p.y;
+        });
+      });
+      if (!isFinite(minX)) return { minX: 0, minY: 0, maxX: 0, maxY: 0, w: 0, h: 0 };
+      return { minX, minY, maxX, maxY, w: maxX - minX, h: maxY - minY };
+    }
+
+    // =========================================================================
+    // 2B. DETEKCJA KOLIZJI I BEZPIECZNE PRZEJAZDY
+    // =========================================================================
+    function segmentsIntersect(a, b, c, d) {
+      const ccw = (p1, p2, p3) => (p3.y - p1.y) * (p2.x - p1.x) > (p2.y - p1.y) * (p3.x - p1.x);
+      return (ccw(a, c, d) !== ccw(b, c, d)) && (ccw(a, b, c) !== ccw(a, b, d));
+    }
+
+    function segmentHitsOtherContour(p1, p2, ignoreIdxA, ignoreIdxB) {
+      for (let i = 0; i < contours.length; i++) {
+        if (i === ignoreIdxA || i === ignoreIdxB) continue;
+        const pts = contours[i].points;
+        for (let j = 0; j < pts.length - 1; j++) {
+          if (segmentsIntersect(p1, p2, pts[j], pts[j + 1])) return true;
+        }
+      }
+      return false;
+    }
+
+    function buildSafeTransition(fromPt, toPt, fromIdx, toIdx) {
+      if (!chkAvoidLetters.checked || !segmentHitsOtherContour(fromPt, toPt, fromIdx, toIdx)) {
+        return [toPt];
+      }
+      const margin = parseFloat(safeMarginInput.value) || 15;
+      const bb = getBoundingBox(contours);
+      const topY = bb.maxY + margin;
+      const botY = Math.max(0, bb.minY - margin);
+
+      const distTop = Math.abs(fromPt.y - topY) + Math.abs(toPt.y - topY);
+      const distBot = Math.abs(fromPt.y - botY) + Math.abs(toPt.y - botY);
+      const safeY = distTop <= distBot ? topY : botY;
+
+      return [
+        { x: fromPt.x, y: safeY },
+        { x: toPt.x, y: safeY },
+        toPt
+      ];
+    }
+
+    // =========================================================================
+    // 3. GENEROWANIE JEDNEJ CIĄGŁEJ ŚCIEŻKI G1 (GRAF / DRZEWO BEZ KOLIZJI)
+    // =========================================================================
+    function getSampledPoints(pts, maxSamples) {
+      if (pts.length <= maxSamples) return pts.map((p, idx) => ({ p, idx }));
+      const step = Math.max(1, Math.floor(pts.length / maxSamples));
+      const out = [];
+      for (let i = 0; i < pts.length; i += step) out.push({ p: pts[i], idx: i });
+      return out;
+    }
+
+    function buildContinuousPathSegments() {
+      const segs = [];
+      const bb = getBoundingBox(contours);
+      const margin = parseFloat(safeMarginInput.value) || 15;
+
+      const outers = [];
+      contours.forEach((c, idx) => {
+        if (c.isIsland) return;
+        const pts = (c.offsetPoints && c.offsetPoints.length > 1) ? c.offsetPoints : c.points;
+        if (pts.length < 2) return;
+        outers.push({ c, idx, pts, samples: getSampledPoints(pts, 28) });
+      });
+      if (outers.length === 0) return segs;
+
+      let startOuter = outers[0];
+      let startPtOnOuter = outers[0].samples[0].p;
+      let bestStartScore = Infinity;
+      outers.forEach(o => {
+        o.samples.forEach(s => {
+          const d = Math.hypot(s.p.x - (bb.minX - margin), s.p.y - bb.minY);
+          if (d < bestStartScore) {
+            bestStartScore = d;
+            startOuter = o;
+            startPtOnOuter = s.p;
+          }
+        });
+      });
+
+      const connected = new Set([startOuter.idx]);
+      const childrenMap = new Map();
+      outers.forEach(o => childrenMap.set(o.idx, []));
+
+      const findBestBridge = (nodeA, nodeB) => {
+        let bestClear = null;
+        let bestAny = null;
+        for (const a of nodeA.samples) {
+          for (const b of nodeB.samples) {
+            const d = Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y);
+            if (!bestAny || d < bestAny.d) {
+              bestAny = { aPt: a.p, aIdx: a.idx, bPt: b.p, bIdx: b.idx, d };
+            }
+            if (!bestClear || d < bestClear.d) {
+              if (!segmentHitsOtherContour(a.p, b.p, nodeA.idx, nodeB.idx)) {
+                bestClear = { aPt: a.p, aIdx: a.idx, bPt: b.p, bIdx: b.idx, d };
+              }
+            }
+          }
+        }
+        return bestClear || bestAny;
+      };
+
+      const remaining = outers.filter(o => o.idx !== startOuter.idx);
+      while (remaining.length > 0) {
+        let bestEdge = null;
+        let bestRemIdx = -1;
+        let bestParent = null;
+
+        for (let r = 0; r < remaining.length; r++) {
+          const cand = remaining[r];
+          for (const pObj of outers) {
+            if (!connected.has(pObj.idx)) continue;
+            const bridge = findBestBridge(pObj, cand);
+            if (!bridge) continue;
+            const isClear = !segmentHitsOtherContour(bridge.aPt, bridge.bPt, pObj.idx, cand.idx);
+            const score = bridge.d + (isClear ? 0 : 1e6);
+            if (!bestEdge || score < bestEdge.score) {
+              bestEdge = { ...bridge, score };
+              bestRemIdx = r;
+              bestParent = pObj;
+            }
+          }
+        }
+        if (bestRemIdx < 0) break;
+        const chosen = remaining.splice(bestRemIdx, 1)[0];
+        connected.add(chosen.idx);
+        childrenMap.get(bestParent.idx).push({
+          child: chosen,
+          parentPt: bestEdge.aPt,
+          childPt: bestEdge.bPt,
+        });
+      }
+
+      const entryOuterPt = startPtOnOuter;
+      const startPt = { x: Math.max(0, entryOuterPt.x - margin), y: entryOuterPt.y };
+      const approachPt = { x: 1, y: 5 };
+      const homePt = { x: 0, y: 0 };
+      let cur = homePt;
+
+      // Wejście dokładnie jak w Vector linker: (0,0) -> (1,5) -> punkt startowy
+      segs.push({ x1: homePt.x, y1: homePt.y, x2: approachPt.x, y2: approachPt.y, type: 'RAIL' });
+      railVisualSegments.push({ x1: homePt.x, y1: homePt.y, x2: approachPt.x, y2: approachPt.y, type: 'RAIL' });
+      segs.push({ x1: approachPt.x, y1: approachPt.y, x2: startPt.x, y2: startPt.y, type: 'RAIL' });
+      railVisualSegments.push({ x1: approachPt.x, y1: approachPt.y, x2: startPt.x, y2: startPt.y, type: 'RAIL' });
+      cur = startPt;
+
+      function emitSubtree(node, enterPt) {
+        const { c, idx, pts } = node;
+        let startIdx = 0, bestD = Infinity;
+        for (let i = 0; i < pts.length; i++) {
+          const d = Math.hypot(pts[i].x - enterPt.x, pts[i].y - enterPt.y);
+          if (d < bestD) { bestD = d; startIdx = i; }
+        }
+        const ordered = [];
+        for (let i = 0; i < pts.length; i++) ordered.push(pts[(startIdx + i) % pts.length]);
+        if (c.closed) ordered.push({ ...ordered[0] });
+
+        const childIslands = contours
+          .map((ic, iIdx) => ({ ic, iIdx }))
+          .filter(o => o.ic.isIsland && o.ic.parentIdx === idx && o.ic.entryPt);
+        const usedIslands = new Set();
+
+        const childNodes = childrenMap.get(idx) || [];
+        const usedChildren = new Set();
+
+        if (Math.hypot(ordered[0].x - cur.x, ordered[0].y - cur.y) > 0.01) {
+          segs.push({ x1: cur.x, y1: cur.y, x2: ordered[0].x, y2: ordered[0].y, type: 'RAIL' });
+          railVisualSegments.push({ x1: cur.x, y1: cur.y, x2: ordered[0].x, y2: ordered[0].y, type: 'RAIL' });
+          cur = ordered[0];
+        }
+
+        for (let i = 1; i < ordered.length; i++) {
+          const nextPt = ordered[i];
+          segs.push({ x1: cur.x, y1: cur.y, x2: nextPt.x, y2: nextPt.y, type: 'PD' });
+          cur = nextPt;
+
+          childIslands.forEach(({ ic, iIdx }) => {
+            if (usedIslands.has(iIdx)) return;
+            if (Math.hypot(cur.x - ic.entryPt.x, cur.y - ic.entryPt.y) < 0.8) {
+              usedIslands.add(iIdx);
+              const iPts = (ic.offsetPoints && ic.offsetPoints.length > 1) ? ic.offsetPoints : ic.points;
+              if (iPts.length < 2) return;
+              segs.push({ x1: cur.x, y1: cur.y, x2: iPts[0].x, y2: iPts[0].y, type: 'PD_IN' });
+              cur = iPts[0];
+              for (let k = 1; k < iPts.length; k++) {
+                segs.push({ x1: cur.x, y1: cur.y, x2: iPts[k].x, y2: iPts[k].y, type: 'PD' });
+                cur = iPts[k];
+              }
+              segs.push({ x1: cur.x, y1: cur.y, x2: ic.entryPt.x, y2: ic.entryPt.y, type: 'PD_OUT' });
+              cur = ic.entryPt;
+            }
+          });
+
+          childNodes.forEach((cn, cnIdx) => {
+            if (usedChildren.has(cnIdx)) return;
+            if (Math.hypot(cur.x - cn.parentPt.x, cur.y - cn.parentPt.y) < 1.5) {
+              usedChildren.add(cnIdx);
+              const returnPt = cur;
+              emitSubtree(cn.child, cn.childPt);
+              segs.push({ x1: cur.x, y1: cur.y, x2: returnPt.x, y2: returnPt.y, type: 'PD_OUT' });
+              railVisualSegments.push({ x1: cur.x, y1: cur.y, x2: returnPt.x, y2: returnPt.y, type: 'RAIL' });
+              cur = returnPt;
+            }
+          });
+        }
+
+        childNodes.forEach((cn, cnIdx) => {
+          if (usedChildren.has(cnIdx)) return;
+          usedChildren.add(cnIdx);
+          const returnPt = cur;
+          emitSubtree(cn.child, cn.childPt);
+          segs.push({ x1: cur.x, y1: cur.y, x2: returnPt.x, y2: returnPt.y, type: 'PD_OUT' });
+          railVisualSegments.push({ x1: cur.x, y1: cur.y, x2: returnPt.x, y2: returnPt.y, type: 'RAIL' });
+          cur = returnPt;
+        });
+      }
+
+      emitSubtree(startOuter, entryOuterPt);
+
+      // Wyjście dokładnie tą samą trasą co wejście: powrót do startPt -> (1,5) -> (0,0)
+      if (Math.hypot(startPt.x - cur.x, startPt.y - cur.y) > 0.01) {
+        segs.push({ x1: cur.x, y1: cur.y, x2: startPt.x, y2: startPt.y, type: 'PD_OUT' });
+        railVisualSegments.push({ x1: cur.x, y1: cur.y, x2: startPt.x, y2: startPt.y, type: 'RAIL' });
+        cur = startPt;
+      }
+      segs.push({ x1: cur.x, y1: cur.y, x2: approachPt.x, y2: approachPt.y, type: 'PD_OUT' });
+      railVisualSegments.push({ x1: cur.x, y1: cur.y, x2: approachPt.x, y2: approachPt.y, type: 'RAIL' });
+      segs.push({ x1: approachPt.x, y1: approachPt.y, x2: homePt.x, y2: homePt.y, type: 'PD_OUT' });
+      railVisualSegments.push({ x1: approachPt.x, y1: approachPt.y, x2: homePt.x, y2: homePt.y, type: 'RAIL' });
+
+      return segs;
+    }
+
+    function buildGcodeAndStats() {
+      const feed = parseFloat(feedInput.value) || 100;
+      const useM3 = chkSpindleHeat.checked;
+      const rMode = rapidMode.value;
+      const leadIn = parseFloat(leadInInput.value) || 0;
+      const sw = parseFloat(sheetWInput.value) || 1200;
+      const sh = parseFloat(sheetHInput.value) || 600;
+      const singleLineMode = chkTopRailMode && chkTopRailMode.checked;
+      const bb = getBoundingBox(contours);
+      const post = presetSelect.value;
+      const isArduino = post === 'grbl' || post === 'fluidnc';
+      const pwm = Math.max(0, Math.min(1000, parseInt(pwmInput.value, 10) || 1000));
+      const postLabel = post === 'grbl' ? 'Arduino GRBL' : (post === 'fluidnc' ? 'FluidNC / Mega-5X' : 'Mach2');
+
+      railVisualSegments = [];
+
+      const lines = [
+        `(CORANO HOT-WIRE CAM - Postprocesor ${postLabel})`,
+        `(Tryb: ${singleLineMode ? '1 CIAGLA SCIEZKA G1 (mostki bez kolizji)' : 'Klasyczny + PU'}, F${feed}, Kerf ${kerfRange.value} mm)`,
+        'G90',
+        'G21',
+      ];
+      if (useM3) lines.push(isArduino ? `M3 S${pwm} (Wlacz grzanie PWM)` : 'M3 (Wlacz grzanie drutu)');
+
+      let totalCutLen = 0;
+      let totalPoints = 0;
+      let islandCount = 0;
+      let openCount = 0;
+
+      contours.forEach(c => {
+        if (c.isIsland) islandCount++;
+        if (!c.closed) openCount++;
+        totalPoints += c.points.length;
+      });
+
+      if (singleLineMode && contours.length > 0) {
+        const continuousSegs = buildContinuousPathSegments();
+        if (continuousSegs.length > 0) {
+          const s0 = continuousSegs[0];
+          lines.push(`G1 X${s0.x1.toFixed(2)} Y${s0.y1.toFixed(2)} F${feed}`);
+          continuousSegs.forEach(seg => {
+            totalCutLen += Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1);
+            lines.push(`G1 X${seg.x2.toFixed(2)} Y${seg.y2.toFixed(2)}`);
+          });
+        }
+      } else {
+        let prevPt = { x: 0, y: 0 };
+        let prevIdx = -1;
+        contours.forEach((c, idx) => {
+          const pts = (c.offsetPoints && c.offsetPoints.length > 1) ? c.offsetPoints : c.points;
+          if (pts.length < 2) return;
+          const p0 = pts[0];
+          let entryPt = p0;
+          const useSingleCut = c.isIsland && chkSingleCutIsland.checked && c.entryPt;
+          if (useSingleCut) {
+            entryPt = c.entryPt;
+          } else if (leadIn > 0 && pts.length >= 2) {
+            const dx = pts[1].x - p0.x, dy = pts[1].y - p0.y;
+            const len = Math.hypot(dx, dy) || 1;
+            entryPt = { x: p0.x - (dx / len) * leadIn, y: p0.y - (dy / len) * leadIn };
+          }
+
+          const puPath = buildSafeTransition(prevPt, entryPt, prevIdx, idx);
+          puPath.forEach(wp => {
+            lines.push(rMode === 'G0' ? `G0 X${wp.x.toFixed(2)} Y${wp.y.toFixed(2)}` : `G1 X${wp.x.toFixed(2)} Y${wp.y.toFixed(2)} F600`);
+          });
+
+          if (useSingleCut) {
+            lines.push(`(Wejscie do wyspy tym samym sladem)`);
+            lines.push(`G1 X${p0.x.toFixed(2)} Y${p0.y.toFixed(2)} F${feed}`);
+            totalCutLen += Math.hypot(p0.x - entryPt.x, p0.y - entryPt.y);
+          } else if (leadIn > 0 && pts.length >= 2) {
+            lines.push(`G1 X${p0.x.toFixed(2)} Y${p0.y.toFixed(2)} F${feed}`);
+            totalCutLen += leadIn;
+          }
+
+          for (let i = 1; i < pts.length; i++) {
+            const prev = pts[i - 1], curr = pts[i];
+            totalCutLen += Math.hypot(curr.x - prev.x, curr.y - prev.y);
+            if (i === 1 && leadIn <= 0 && !useSingleCut) {
+              lines.push(`G1 X${curr.x.toFixed(2)} Y${curr.y.toFixed(2)} F${feed}`);
+            } else {
+              lines.push(`G1 X${curr.x.toFixed(2)} Y${curr.y.toFixed(2)}`);
+            }
+          }
+
+          if (useSingleCut) {
+            lines.push(`(Wyjscie z wyspy tym samym sladem)`);
+            lines.push(`G1 X${entryPt.x.toFixed(2)} Y${entryPt.y.toFixed(2)}`);
+            totalCutLen += Math.hypot(entryPt.x - p0.x, entryPt.y - p0.y);
+            prevPt = entryPt;
+          } else {
+            prevPt = pts[pts.length - 1];
+          }
+          prevIdx = idx;
+        });
+      }
+
+      if (useM3) lines.push('M5 (Wylacz grzanie drutu)');
+      lines.push('M30');
+
+      const gcode = lines.join('\n');
+      gcodePreview.value = gcode;
+      document.getElementById('gcodeLines').textContent = `${lines.length} linii`;
+
+      document.getElementById('statBbox').textContent = `${bb.w.toFixed(1)} × ${bb.h.toFixed(1)} mm`;
+      document.getElementById('statCounts').textContent = `${contours.length} / ${islandCount}`;
+      document.getElementById('statPoints').textContent = totalPoints;
+      document.getElementById('statLength').textContent = `${totalCutLen.toFixed(1)} mm`;
+      const secs = Math.round((totalCutLen / Math.max(1, feed)) * 60);
+      const mins = Math.floor(secs / 60);
+      document.getElementById('statTime').textContent = `${mins}:${String(secs % 60).padStart(2, '0')} min`;
+
+      const vbox = document.getElementById('validationBox');
+      const warns = [];
+      if (bb.minX < 0 || bb.minY < 0 || bb.maxX > sw || bb.maxY > sh) {
+        warns.push(`Rysunek wychodzi poza pole robocze (${sw}×${sh} mm).`);
+      }
+      if (openCount > 0) {
+        warns.push(`Wykryto ${openCount} otwartych pętli (brak offsetu kerf).`);
+      }
+      if (warns.length > 0) {
+        vbox.className = 'mt-1 p-2 rounded-lg bg-cadYellow/10 border border-cadYellow/40 text-[11px] text-cadYellow leading-snug';
+        vbox.textContent = '⚠ ' + warns.join(' ');
+      } else {
+        vbox.className = 'mt-1 p-2 rounded-lg bg-cadGreen/10 border border-cadGreen/30 text-[11px] text-cadGreen leading-snug';
+        vbox.textContent = 'OK — ścieżka mieści się w polu roboczym.';
+      }
+    }
+
+    function buildAnimationSegments() {
+      if (chkTopRailMode && chkTopRailMode.checked && contours.length > 0) {
+        anim.segments = buildContinuousPathSegments();
+      } else {
+        anim.segments = [];
+        let cur = { x: 0, y: 0 };
+        let prevIdx = -1;
+        contours.forEach((c, idx) => {
+          const pts = (c.offsetPoints && c.offsetPoints.length > 1) ? c.offsetPoints : c.points;
+          if (pts.length < 2) return;
+          const useSingleCut = c.isIsland && chkSingleCutIsland.checked && c.entryPt;
+          const startTarget = useSingleCut ? c.entryPt : pts[0];
+
+          const puPath = buildSafeTransition(cur, startTarget, prevIdx, idx);
+          let wpCur = cur;
+          puPath.forEach(wp => {
+            anim.segments.push({ x1: wpCur.x, y1: wpCur.y, x2: wp.x, y2: wp.y, type: 'PU' });
+            wpCur = wp;
+          });
+
+          if (useSingleCut) {
+            anim.segments.push({ x1: c.entryPt.x, y1: c.entryPt.y, x2: pts[0].x, y2: pts[0].y, type: 'PD_IN' });
+          }
+          for (let i = 1; i < pts.length; i++) {
+            anim.segments.push({ x1: pts[i - 1].x, y1: pts[i - 1].y, x2: pts[i].x, y2: pts[i].y, type: 'PD' });
+          }
+          if (useSingleCut) {
+            anim.segments.push({ x1: pts[pts.length - 1].x, y1: pts[pts.length - 1].y, x2: c.entryPt.x, y2: c.entryPt.y, type: 'PD_OUT' });
+            cur = c.entryPt;
+          } else {
+            cur = pts[pts.length - 1];
+          }
+          prevIdx = idx;
+        });
+      }
+      anim.segIndex = 0;
+      anim.segProgress = 0;
+    }
+
+    // =========================================================================
+    // 4. RYSOWANIE CANVAS 2D
+    // =========================================================================
+    function worldToScreen(wx, wy) {
+      return {
+        x: cam.panX + wx * cam.zoom,
+        y: cam.panY - wy * cam.zoom,
+      };
+    }
+
+    function screenToWorld(sx, sy) {
+      return {
+        x: (sx - cam.panX) / cam.zoom,
+        y: (cam.panY - sy) / cam.zoom,
+      };
+    }
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function fitToView() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      if (rect.width < 1 || rect.height < 1) return;
+      const sw = parseFloat(sheetWInput.value) || 1200;
+      const sh = parseFloat(sheetHInput.value) || 600;
+      const pad = 45;
+      const zx = (rect.width - pad * 2) / Math.max(10, sw);
+      const zy = (rect.height - pad * 2) / Math.max(10, sh);
+      cam.zoom = Math.max(0.1, Math.min(zx, zy));
+      cam.panX = (rect.width - sw * cam.zoom) / 2;
+      cam.panY = (rect.height + sh * cam.zoom) / 2;
+      document.getElementById('zoomLabel').textContent = `${Math.round(cam.zoom * 100)}%`;
+      draw();
+    }
+
+    function drawArrow(x1, y1, x2, y2, color) {
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      if (len < 18) return;
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const s = 6;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(mx + Math.cos(angle) * s, my + Math.sin(angle) * s);
+      ctx.lineTo(mx + Math.cos(angle + 2.4) * s, my + Math.sin(angle + 2.4) * s);
+      ctx.lineTo(mx + Math.cos(angle - 2.4) * s, my + Math.sin(angle - 2.4) * s);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (w < 1 || h < 1 || !isFinite(cam.zoom) || cam.zoom <= 0) return;
+      ctx.clearRect(0, 0, w, h);
+
+      const stepMm = cam.zoom < 0.35 ? 100 : (cam.zoom < 1.2 ? 50 : 10);
+      const tl = screenToWorld(0, 0);
+      const br = screenToWorld(w, h);
+      const startX = Math.floor(tl.x / stepMm) * stepMm;
+      const endX = Math.ceil(br.x / stepMm) * stepMm;
+      const startY = Math.floor(br.y / stepMm) * stepMm;
+      const endY = Math.ceil(tl.y / stepMm) * stepMm;
+
+      if (isFinite(startX) && isFinite(endX) && isFinite(startY) && isFinite(endY)) {
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = '#1b2029';
+        ctx.beginPath();
+        for (let x = startX; x <= endX; x += stepMm) {
+          const sx = worldToScreen(x, 0).x;
+          ctx.moveTo(sx, 0);
+          ctx.lineTo(sx, h);
+        }
+        for (let y = startY; y <= endY; y += stepMm) {
+          const sy = worldToScreen(0, y).y;
+          ctx.moveTo(0, sy);
+          ctx.lineTo(w, sy);
+        }
+        ctx.stroke();
+      }
+
+      const sw = parseFloat(sheetWInput.value) || 1200;
+      const sh = parseFloat(sheetHInput.value) || 600;
+      const sBL = worldToScreen(0, 0);
+      const sTR = worldToScreen(sw, sh);
+      ctx.save();
+      ctx.strokeStyle = '#3f4656';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sBL.x, sTR.y, sTR.x - sBL.x, sBL.y - sTR.y);
+      ctx.restore();
+
+      if (chkTopRailMode && chkTopRailMode.checked && railVisualSegments.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        railVisualSegments.forEach(seg => {
+          const a = worldToScreen(seg.x1, seg.y1);
+          const b = worldToScreen(seg.x2, seg.y2);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      } else if (chkShowPU.checked) {
+        let cur = { x: 0, y: 0 };
+        let prevIdx = -1;
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        contours.forEach((c, idx) => {
+          const pts = c.points;
+          if (!pts.length) return;
+          const puPath = buildSafeTransition(cur, pts[0], prevIdx, idx);
+          let wpCur = cur;
+          puPath.forEach(wp => {
+            const a = worldToScreen(wpCur.x, wpCur.y);
+            const b = worldToScreen(wp.x, wp.y);
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            wpCur = wp;
+          });
+          cur = pts[pts.length - 1];
+          prevIdx = idx;
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const kerf = parseFloat(kerfRange.value) || 0;
+
+      contours.forEach((c, idx) => {
+        const pts = c.points;
+        if (pts.length < 2) return;
+
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const s = worldToScreen(p.x, p.y);
+          if (i === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        });
+        ctx.strokeStyle = c.isIsland ? '#f59e0b' : '#ff7a18';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const s0 = worldToScreen(pts[0].x, pts[0].y);
+        const s1 = worldToScreen(pts[1].x, pts[1].y);
+        drawArrow(s0.x, s0.y, s1.x, s1.y, c.isIsland ? '#f59e0b' : '#ff7a18');
+
+        if (kerf > 0 && c.offsetPoints && c.offsetPoints.length > 1) {
+          ctx.beginPath();
+          c.offsetPoints.forEach((p, i) => {
+            const s = worldToScreen(p.x, p.y);
+            if (i === 0) ctx.moveTo(s.x, s.y);
+            else ctx.lineTo(s.x, s.y);
+          });
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+        }
+
+        if (chkShowNodes.checked) {
+          ctx.fillStyle = '#e5e7eb';
+          pts.forEach(p => {
+            const s = worldToScreen(p.x, p.y);
+            ctx.fillRect(s.x - 1.5, s.y - 1.5, 3, 3);
+          });
+        }
+
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(s0.x, s0.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (chkShowNumbers.checked) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 11px JetBrains Mono, monospace';
+          ctx.fillText(`#${idx + 1}`, s0.x + 7, s0.y - 5);
+        }
+
+        if (c.isIsland && chkSingleCutIsland.checked && c.entryPt) {
+          const se = worldToScreen(c.entryPt.x, c.entryPt.y);
+          ctx.save();
+          ctx.strokeStyle = '#22d3ee';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(se.x, se.y);
+          ctx.lineTo(s0.x, s0.y);
+          ctx.stroke();
+          drawArrow(se.x, se.y, s0.x, s0.y, '#22d3ee');
+          ctx.fillStyle = '#22d3ee';
+          ctx.beginPath();
+          ctx.arc(se.x, se.y, 4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      });
+
+      const phaseBadge = document.getElementById('animPhaseBadge');
+      if (mergeSelection && contours[mergeSelection.cIdx] && contours[mergeSelection.cIdx].points[mergeSelection.ptIdx]) {
+        const ms = worldToScreen(mergeSelection.pt.x, mergeSelection.pt.y);
+        ctx.save();
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(ms.x, ms.y, 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        ctx.arc(ms.x, ms.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      if (anim.running && anim.segments[anim.segIndex]) {
+        const seg = anim.segments[anim.segIndex];
+        const wx = seg.x1 + (seg.x2 - seg.x1) * anim.segProgress;
+        const wy = seg.y1 + (seg.y2 - seg.y1) * anim.segProgress;
+        const sp = worldToScreen(wx, wy);
+
+        if (phaseBadge) {
+          phaseBadge.classList.remove('hidden');
+          if (seg.type === 'RAIL') phaseBadge.textContent = '― MOSTEK / LINIA G1';
+          else if (seg.type === 'PD_IN') phaseBadge.textContent = '→ WEJŚCIE DO KONTURU';
+          else if (seg.type === 'PD_OUT') phaseBadge.textContent = '← POWRÓT TYM SAMYM ŚLADEM';
+          else if (seg.type === 'PD') phaseBadge.textContent = '● CIĘCIE';
+          else phaseBadge.textContent = '⋯ PRZEJAZD PU';
+        }
+
+        ctx.save();
+        const isSingle = seg.type === 'PD_IN' || seg.type === 'PD_OUT';
+        if (isSingle) {
+          const sFrom = worldToScreen(seg.x1, seg.y1);
+          ctx.strokeStyle = seg.type === 'PD_IN' ? '#22d3ee' : '#f472b6';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(sFrom.x, sFrom.y);
+          ctx.lineTo(sp.x, sp.y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = isSingle ? 'rgba(34,211,238,0.45)' : (seg.type === 'PD' ? 'rgba(255,122,24,0.35)' : 'rgba(56,189,248,0.25)');
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, isSingle ? 15 : 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = seg.type === 'PD_OUT' ? '#f472b6' : (seg.type === 'PD_IN' ? '#22d3ee' : (seg.type === 'PD' ? '#ff7a18' : '#38bdf8'));
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (phaseBadge) {
+        phaseBadge.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 5. OPERACJE EDYCJI (Vector Linker)
+    // =========================================================================
+    function pushUndo() {
+      historyStack.push({ contours: JSON.stringify(contours), rawPltText });
+      if (historyStack.length > 20) historyStack.shift();
+      document.getElementById('btnUndo').disabled = historyStack.length === 0;
+    }
+
+    function undo() {
+      if (!historyStack.length) return;
+      const snapshot = historyStack.pop();
+      contours = JSON.parse(snapshot.contours);
+      rawPltText = snapshot.rawPltText;
+      document.getElementById('btnUndo').disabled = historyStack.length === 0;
+      recomputeCAM();
+      showToast('Cofnięto ostatnią operację.');
+    }
+
+    document.getElementById('btnUndo').addEventListener('click', undo);
+
+    document.getElementById('btnFlipX').addEventListener('click', () => {
+      pushUndo();
+      const bb = getBoundingBox(contours);
+      const cx = (bb.minX + bb.maxX) / 2;
+      contours.forEach(c => c.points.forEach(p => p.x = cx - (p.x - cx)));
+      recomputeCAM();
+      showToast('Odbito w poziomie (FlipX).');
+    });
+
+    document.getElementById('btnFlipY').addEventListener('click', () => {
+      pushUndo();
+      const bb = getBoundingBox(contours);
+      const cy = (bb.minY + bb.maxY) / 2;
+      contours.forEach(c => c.points.forEach(p => p.y = cy - (p.y - cy)));
+      recomputeCAM();
+      showToast('Odbito w pionie (FlipY).');
+    });
+
+    document.getElementById('btnReverse').addEventListener('click', () => {
+      pushUndo();
+      contours.forEach(c => c.points.reverse());
+      recomputeCAM();
+      showToast('Odwrócono kierunek cięcia.');
+    });
+
+    document.getElementById('btnShift').addEventListener('click', () => {
+      pushUndo();
+      const dx = parseFloat(document.getElementById('shiftX').value) || 0;
+      const dy = parseFloat(document.getElementById('shiftY').value) || 0;
+      contours.forEach(c => c.points.forEach(p => { p.x += dx; p.y += dy; }));
+      recomputeCAM();
+      showToast(`Przesunięto o X:${dx} Y:${dy} mm.`);
+    });
+
+    // Wspólne bazowanie dla importu i przycisku Do (0,0).
+    // Zachowuje dotychczasowy margines 15 mm od lewej i dolnej krawędzi.
+    function moveContoursToOrigin(list) {
+      if (!list.length) return;
+      const bb = getBoundingBox(list);
+      const dx = 15 - bb.minX;
+      const dy = 15 - bb.minY;
+      list.forEach(c => c.points.forEach(p => { p.x += dx; p.y += dy; }));
+    }
+
+    document.getElementById('btnMoveToOrigin').addEventListener('click', () => {
+      if (!contours.length) return;
+      pushUndo();
+      moveContoursToOrigin(contours);
+      recomputeCAM();
+      showToast('Ustawiono grafikę w narożniku (15, 15 mm).');
+    });
+
+    document.getElementById('btnCenterOnSheet').addEventListener('click', () => {
+      if (!contours.length) return;
+      pushUndo();
+      const bb = getBoundingBox(contours);
+      const sw = parseFloat(sheetWInput.value) || 1200;
+      const sh = parseFloat(sheetHInput.value) || 600;
+      const dx = (sw - bb.w) / 2 - bb.minX;
+      const dy = (sh - bb.h) / 2 - bb.minY;
+      contours.forEach(c => c.points.forEach(p => { p.x += dx; p.y += dy; }));
+      recomputeCAM();
+      showToast('Wyśrodkowano grafikę na formatce.');
+    });
+
+    document.getElementById('btnMerge').addEventListener('click', () => {
+      pushUndo();
+      const tol = parseFloat(document.getElementById('mergeTol').value) || 0.5;
+      let removed = 0;
+      contours.forEach(c => {
+        if (c.points.length < 3) return;
+        const kept = [c.points[0]];
+        for (let i = 1; i < c.points.length - 1; i++) {
+          const prev = kept[kept.length - 1];
+          if (Math.hypot(c.points[i].x - prev.x, c.points[i].y - prev.y) >= tol) {
+            kept.push(c.points[i]);
+          } else {
+            removed++;
+          }
+        }
+        kept.push(c.points[c.points.length - 1]);
+        c.points = kept;
+      });
+      recomputeCAM();
+      showToast(`Merge2Points: usunięto ${removed} bliskich punktów.`);
+    });
+
+    document.getElementById('btnDensify').addEventListener('click', () => {
+      pushUndo();
+      const step = Math.max(0.5, parseFloat(document.getElementById('densifyStep').value) || 5);
+      let added = 0;
+      contours.forEach(c => {
+        const out = [c.points[0]];
+        for (let i = 1; i < c.points.length; i++) {
+          const a = c.points[i - 1], b = c.points[i];
+          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          const segs = Math.floor(d / step);
+          for (let k = 1; k < segs; k++) {
+            const t = k / segs;
+            out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+            added++;
+          }
+          out.push(b);
+        }
+        c.points = out;
+      });
+      recomputeCAM();
+      showToast(`GenerateMiddlePoints: dodano ${added} punktów.`);
+    });
+
+    // =========================================================================
+    // 6. ANIMACJA, IMPORT/EKSPORT I ZDARZENIA MYSZY
+    // =========================================================================
+    function toggleAnim() {
+      if (anim.running) {
+        anim.running = false;
+        cancelAnimationFrame(anim.rafId);
+        document.getElementById('playIcon').textContent = '▶';
+        document.getElementById('playText').textContent = 'Animacja';
+        draw();
+        return;
+      }
+      if (!anim.segments.length) return;
+      anim.running = true;
+      anim.segIndex = 0;
+      anim.segProgress = 0;
+      anim.lastTime = performance.now();
+      document.getElementById('playIcon').textContent = '■';
+      document.getElementById('playText').textContent = 'Stop';
+
+      function step(now) {
+        if (!anim.running) return;
+        const dt = Math.min(0.05, (now - anim.lastTime) / 1000);
+        anim.lastTime = now;
+        const seg = anim.segments[anim.segIndex];
+        const len = Math.max(0.1, Math.hypot(seg.x2 - seg.x1, seg.y2 - seg.y1));
+        const mult = parseFloat(document.getElementById('animSpeed').value) || 1;
+        const baseSpeed = (seg.type === 'PD_IN' || seg.type === 'PD_OUT') ? 60 : (seg.type === 'PD' ? 140 : 420);
+        const speed = baseSpeed * mult;
+        anim.segProgress += (speed * dt) / len;
+        if (anim.segProgress >= 1) {
+          anim.segIndex++;
+          anim.segProgress = 0;
+          if (anim.segIndex >= anim.segments.length) {
+            anim.segIndex = 0;
+          }
+        }
+        draw();
+        anim.rafId = requestAnimationFrame(step);
+      }
+      anim.rafId = requestAnimationFrame(step);
+    }
+
+    document.getElementById('animSpeed').addEventListener('input', (e) => {
+      document.getElementById('animSpeedVal').textContent = `${parseFloat(e.target.value).toFixed(2).replace(/\.00$/, '')}×`;
+    });
+    document.getElementById('btnPlay').addEventListener('click', toggleAnim);
+    document.getElementById('btnFit').addEventListener('click', fitToView);
+
+    function downloadFile(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function getExportFilename() {
+      const post = presetSelect.value;
+      if (post === 'grbl') return 'corano_grbl.gcode';
+      if (post === 'fluidnc') return 'corano_fluidnc.nc';
+      return 'corano_mach2.tap';
+    }
+
+    document.getElementById('btnExportTap').addEventListener('click', () => {
+      const fn = getExportFilename();
+      downloadFile(fn, gcodePreview.value);
+      showToast(`Zapisano plik ${fn}`);
+    });
+    document.getElementById('btnDownloadTapSide').addEventListener('click', () => {
+      const fn = getExportFilename();
+      downloadFile(fn, gcodePreview.value);
+      showToast(`Zapisano plik ${fn}`);
+    });
+    document.getElementById('btnCopyGcode').addEventListener('click', () => {
+      navigator.clipboard?.writeText(gcodePreview.value).then(() => {
+        showToast('Skopiowano G-code do schowka.');
+      }).catch(() => {
+        gcodePreview.select();
+        document.execCommand('copy');
+        showToast('Skopiowano G-code do schowka.');
+      });
+    });
+    document.getElementById('btnExportPlt').addEventListener('click', () => {
+      const scale = parseFloat(scaleInput.value) || 0.025;
+      const inv = 1 / scale;
+      const out = ['IN;', 'SP1;'];
+      contours.forEach(c => {
+        if (c.points.length < 2) return;
+        const p0 = c.points[0];
+        out.push(`PU${Math.round(p0.x * inv)} ${Math.round(p0.y * inv)};`);
+        for (let i = 1; i < c.points.length; i++) {
+          out.push(`PD${Math.round(c.points[i].x * inv)} ${Math.round(c.points[i].y * inv)};`);
+        }
+      });
+      out.push('SP0;');
+      downloadFile('corano_clean.plt', out.join('\n'));
+      showToast('Zapisano plik corano_clean.plt');
+    });
+
+    // Wczytywanie PLT / DXF / TAP / G-CODE
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('btnLoadPlt').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const name = file.name.toLowerCase();
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        pushUndo();
+        if (name.endsWith('.dxf')) {
+          rawPltText = null;
+          contours = parseDXF(ev.target.result);
+          showToast(`Wczytano DXF: ${file.name} (${contours.length} konturów).`);
+        } else if (name.endsWith('.tap') || name.endsWith('.gcode') || name.endsWith('.nc')) {
+          rawPltText = null;
+          contours = parseGCode(ev.target.result);
+          showToast(`Wczytano G-code: ${file.name} (${contours.length} konturów).`);
+        } else {
+          rawPltText = ev.target.result;
+          contours = parseHPGL(rawPltText, parseFloat(scaleInput.value) || 0.025);
+          showToast(`Wczytano PLT: ${file.name} (${contours.length} konturów).`);
+        }
+        moveContoursToOrigin(contours);
+        recomputeCAM();
+        fitToView();
+        if (contours.length) showToast(`Wczytano ${file.name} (${contours.length} konturów) — Do (0,0), margines 15 mm.`);
+      };
+      reader.readAsText(file);
+      fileInput.value = '';
+    });
+
+    document.getElementById('btnSampleTap').addEventListener('click', () => {
+      pushUndo();
+      rawPltText = null;
+      contours = parseGCode(SAMPLE_GCODE_TEST);
+      moveContoursToOrigin(contours);
+      recomputeCAM();
+      fitToView();
+      showToast('Załadowano testowy plik G1 F100 (.tap).');
+    });
+
+    // Reakcja na kontrolki
+    scaleInput.addEventListener('change', () => {
+      if (rawPltText === null) return;
+      contours = parseHPGL(rawPltText, parseFloat(scaleInput.value) || 0.025);
+      moveContoursToOrigin(contours);
+      recomputeCAM();
+      fitToView();
+    });
+    sheetWInput.addEventListener('input', () => { buildGcodeAndStats(); draw(); });
+    sheetHInput.addEventListener('input', () => { buildGcodeAndStats(); draw(); });
+    kerfRange.addEventListener('input', () => {
+      kerfVal.textContent = parseFloat(kerfRange.value).toFixed(1);
+      recomputeCAM();
+    });
+    leadInInput.addEventListener('input', buildGcodeAndStats);
+    chkAutoSort.addEventListener('change', recomputeCAM);
+    chkAvoidLetters.addEventListener('change', () => { buildGcodeAndStats(); buildAnimationSegments(); draw(); });
+    safeMarginInput.addEventListener('input', () => { buildGcodeAndStats(); buildAnimationSegments(); draw(); });
+    chkSingleCutIsland.addEventListener('change', recomputeCAM);
+    chkTopRailMode.addEventListener('change', () => { buildGcodeAndStats(); buildAnimationSegments(); draw(); });
+    chkShowPU.addEventListener('change', draw);
+    chkShowNodes.addEventListener('change', draw);
+    chkShowNumbers.addEventListener('change', draw);
+    presetSelect.addEventListener('change', () => {
+      if (presetSelect.value === 'mach2_220') feedInput.value = '220';
+      else if (presetSelect.value === 'mach2_100') feedInput.value = '100';
+      buildGcodeAndStats();
+    });
+    feedInput.addEventListener('input', buildGcodeAndStats);
+    pwmInput.addEventListener('input', buildGcodeAndStats);
+    rapidMode.addEventListener('change', buildGcodeAndStats);
+    chkSpindleHeat.addEventListener('change', buildGcodeAndStats);
+
+    // Zoom kółkiem + Pan myszą
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const before = screenToWorld(mx, my);
+      const factor = e.deltaY < 0 ? 1.12 : 0.89;
+      cam.zoom = Math.max(0.05, Math.min(20, cam.zoom * factor));
+      cam.panX = mx - before.x * cam.zoom;
+      cam.panY = my + before.y * cam.zoom;
+      document.getElementById('zoomLabel').textContent = `${Math.round(cam.zoom * 100)}%`;
+      draw();
+    }, { passive: false });
+
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (chkMergeMode && chkMergeMode.checked && e.button === 0) {
+        const wp = screenToWorld(mx, my);
+        const hit = findNearestVertex(wp, 22);
+        if (!hit) {
+          showToast('Kliknij bliżej wierzchołka (punktu) konturu.');
+          return;
+        }
+        if (!mergeSelection) {
+          mergeSelection = hit;
+          showToast(`Wybrano 1. punkt (#${hit.cIdx + 1}). Teraz kliknij 2. obiekt.`);
+          draw();
+        } else {
+          mergeTwoContoursByPoints(mergeSelection.cIdx, mergeSelection.ptIdx, hit.cIdx, hit.ptIdx);
+          mergeSelection = null;
+          draw();
+        }
+        return;
+      }
+      if (chkDragGraphic && chkDragGraphic.checked && contours.length > 0 && e.button === 0) {
+        const wp = screenToWorld(mx, my);
+        pushUndo();
+        cam.isDraggingGraphic = true;
+        cam.dragWorldX = wp.x;
+        cam.dragWorldY = wp.y;
+        canvas.style.cursor = 'grabbing';
+        return;
+      }
+      cam.isDragging = true;
+      cam.dragStartX = e.clientX - cam.panX;
+      cam.dragStartY = e.clientY - cam.panY;
+    });
+    window.addEventListener('mouseup', () => {
+      if (cam.isDraggingGraphic) {
+        cam.isDraggingGraphic = false;
+        canvas.style.cursor = chkDragGraphic && chkDragGraphic.checked ? 'move' : 'crosshair';
+        recomputeCAM();
+      }
+      cam.isDragging = false;
+    });
+    window.addEventListener('mousemove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const wp = screenToWorld(mx, my);
+      document.getElementById('cursorX').textContent = wp.x.toFixed(1);
+      document.getElementById('cursorY').textContent = wp.y.toFixed(1);
+      if (cam.isDraggingGraphic) {
+        const dx = wp.x - cam.dragWorldX;
+        const dy = wp.y - cam.dragWorldY;
+        cam.dragWorldX = wp.x;
+        cam.dragWorldY = wp.y;
+        contours.forEach(c => {
+          c.points.forEach(p => { p.x += dx; p.y += dy; });
+          if (c.offsetPoints) c.offsetPoints.forEach(p => { p.x += dx; p.y += dy; });
+          if (c.entryPt) { c.entryPt.x += dx; c.entryPt.y += dy; }
+        });
+        draw();
+        return;
+      }
+      if (cam.isDragging) {
+        cam.panX = e.clientX - cam.dragStartX;
+        cam.panY = e.clientY - cam.dragStartY;
+        draw();
+      }
+    });
+
+    if (chkDragGraphic) {
+      chkDragGraphic.addEventListener('change', () => {
+        if (chkDragGraphic.checked && chkMergeMode) {
+          chkMergeMode.checked = false;
+          mergeSelection = null;
+          if (mergeHint) mergeHint.classList.add('hidden');
+        }
+        canvas.style.cursor = chkDragGraphic.checked ? 'move' : 'crosshair';
+      });
+    }
+
+    if (chkMergeMode) {
+      chkMergeMode.addEventListener('change', () => {
+        mergeSelection = null;
+        if (chkMergeMode.checked && chkDragGraphic) chkDragGraphic.checked = false;
+        if (mergeHint) mergeHint.classList.toggle('hidden', !chkMergeMode.checked);
+        canvas.style.cursor = chkMergeMode.checked ? 'crosshair' : 'crosshair';
+        if (chkMergeMode.checked && chkShowNodes && !chkShowNodes.checked) {
+          chkShowNodes.checked = true;
+        }
+        draw();
+      });
+    }
+
+    // Start aplikacji — ładuje domyślnie testowy plik G-code (.tap)
+    function initApp() {
+      try {
+        contours = parseGCode(SAMPLE_GCODE_TEST);
+        moveContoursToOrigin(contours);
+        resizeCanvas();
+        recomputeCAM();
+        fitToView();
+        setTimeout(() => {
+          resizeCanvas();
+          fitToView();
+        }, 120);
+      } catch (err) {
+        console.error('Błąd inicjalizacji:', err);
+        showToast('Błąd uruchamiania: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      fitToView();
+    });
+  </script>
+</body>
+</html>
