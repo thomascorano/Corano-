@@ -1,362 +1,84 @@
 <!DOCTYPE html>
-<html lang="pl" class="dark">
+<html lang="pl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CORANO HOT-WIRE CAM v1.0.4</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-          colors: {
-            cadBg: '#0f1115',
-            cadPanel: '#181b22',
-            cadBorder: '#2a2f3a',
-            cadOrange: '#ff7a18',
-            cadSky: '#38bdf8',
-            cadGreen: '#22c55e',
-            cadYellow: '#eab308',
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      background-color: #0f1115;
-      color: #e5e7eb;
-      font-family: 'Inter', sans-serif;
-      overflow-x: hidden;
-    }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #0f1115; }
-    ::-webkit-scrollbar-thumb { background: #2a2f3a; border-radius: 999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #3f4656; }
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: crosshair;
-      touch-action: none;
-    }
-    input[type="number"], select, textarea {
-      background-color: #0f1115;
-      border: 1px solid #2a2f3a;
-      color: #f3f4f6;
-      border-radius: 0.5rem;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-    input[type="number"]:focus, select:focus, textarea:focus {
-      border-color: #ff7a18;
-    }
-    input[type="range"] {
-      accent-color: #ff7a18;
-    }
-    .btn-tool {
-      background-color: #1f242e;
-      border: 1px solid #2a2f3a;
-      color: #e5e7eb;
-      transition: all 0.15s;
-    }
-    .btn-tool:hover:not(:disabled) {
-      background-color: #2a303d;
-      border-color: #4b5563;
-      color: #fff;
-    }
-    .btn-tool:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-    /* Na pulpicie stopka pozostaje widoczna, a panele przewijają się niezależnie. */
-    @media (min-width: 1024px) {
-      body { height: 100vh; overflow-y: hidden; }
-      body > header, body > footer { flex-shrink: 0; }
-      #camWorkspace > aside { max-height: none; min-height: 0; }
-      #camWorkspace > main { min-height: 0; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#101820">
+<title>CORANO HOT-WIRE CAM v1.0.4</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--base:#101820;--canvas:#121e29;--surface:#1c2834;--button:#263646;--grid:#233546;--stroke:#3a4b5c;--text:#f1f6fa;--muted:#9dafbe;--mint:#42d6bc;--orange:#ff8b38;--cyan:#43c8e7;--green:#55ce8a;--radius:12px;--pad:20px;--header:76px;--nav:84px;font-family:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--base);color:var(--text);overflow:hidden;display:flex;flex-direction:column;height:100dvh;font-size:14px}button,input,select,textarea{font:inherit}button{cursor:pointer;min-height:44px;background:var(--button);border:1px solid transparent;color:var(--text);border-radius:var(--radius);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 12px;transition:background .15s,filter .15s;line-height:1.2;text-align:center}button:hover:not(:disabled){filter:brightness(1.13)}button:active:not(:disabled){filter:brightness(.91)}button:disabled{opacity:.42;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.primary{background:var(--mint);color:#092a29}.secondary{background:var(--button)}.hidden,[hidden]{display:none!important}.mono{font-family:"JetBrains Mono",ui-monospace,monospace}.muted{color:var(--muted)}.orange{color:var(--orange)}.green{color:var(--green)}.cyan{color:var(--cyan)}
+.app-header{height:var(--header);flex:none;padding:15px var(--pad) 14px;display:flex;align-items:center;justify-content:space-between;background:var(--base);gap:10px}.app-header h1{font-size:20px;font-weight:700;line-height:1.25;margin:0;letter-spacing:-.4px}.app-header p{margin:4px 0 0;font-size:10px;letter-spacing:.025em;font-weight:500;color:var(--muted)}.version{font-size:12px;font-weight:500;color:var(--muted)}.header-link{color:var(--muted);font-size:12px;text-decoration:none;white-space:nowrap}
+#camWorkspace{min-height:0;flex:1;position:relative;display:flex;overflow:hidden;background:var(--canvas)}.drawing{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px var(--pad) 10px}.drawing-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);font-weight:500}.quick-actions,.button-row{display:flex;gap:10px;align-items:center}.quick-actions button,.button-row button{flex:1;min-width:0}.quick-actions button{height:44px;font-size:14px}.canvas-wrap{position:relative;flex:1;min-height:70px;overflow:hidden;border-radius:8px;background:var(--canvas);touch-action:none}canvas{display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}.coord{position:absolute;bottom:8px;left:8px;right:8px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:none;color:var(--muted);font-size:11px;line-height:1.5}.coord>span{background:rgba(16,24,32,.92);padding:3px 7px;border-radius:7px}.coord b{color:var(--text)}#zoomLabel{color:var(--cyan)}#animPhaseBadge{color:var(--cyan)}
+.project-status,.legend{background:var(--surface);border-radius:var(--radius);padding:10px 14px;flex:none}.project-status{min-height:60px;display:flex;flex-direction:column;gap:5px;justify-content:center}.project-status strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-status small{font-size:11px;color:var(--muted)}.legend{font-size:10px;color:var(--muted);display:flex;gap:7px 15px;flex-wrap:wrap;align-items:center;min-height:40px}.legend span{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}.legend i{width:13px;height:3px;border-radius:2px;background:var(--legend)}.legend .dashed{background:transparent;border-top:2px dashed var(--muted)}
+.simulation{display:flex;gap:10px;flex:none;align-items:center}.simulation>button:first-child{flex:1;height:48px}.simulation>button:last-child{flex:0 0 120px;height:48px}.bottom-nav{height:calc(var(--nav) + env(safe-area-inset-bottom,0px));flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:15px var(--pad) calc(15px + env(safe-area-inset-bottom,0px));background:var(--base);z-index:5}.bottom-nav button{background:var(--surface);color:var(--muted);width:110px;max-width:33.33%;height:54px;font-size:15px;flex:1}.bottom-nav button[aria-current="page"]{background:var(--mint);color:#092a29}
+.drawer{position:absolute;inset:0 0 0 auto;width:min(410px,100%);background:var(--canvas);z-index:4;border-left:1px solid var(--grid);display:flex;flex-direction:column;box-shadow:-14px 0 50px #0005}.drawer-header{padding:16px var(--pad) 12px;display:flex;align-items:center;gap:10px;flex:none}.drawer-header button{min-width:108px;font-size:14px}.drawer-header h2{margin:0;font-size:19px;letter-spacing:-.3px}.panel-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 var(--pad) 16px}.panel-content>section>p{margin:0 0 20px;font-size:12px;color:var(--muted);line-height:1.5}.panel-content h3{margin:14px 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.035em;color:var(--mint);font-weight:600}.panel-content h3:first-of-type{margin-top:0}.stack{display:flex;flex-direction:column;gap:10px}.stack>button{width:100%;min-height:48px}.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field{display:flex;flex-direction:column;gap:5px;min-width:0;background:var(--surface);padding:10px 12px;border-radius:10px;color:var(--muted);font-size:12px;font-weight:500}.field input,.field select{background:transparent;color:var(--text);border:0;min-width:0;width:100%;border-radius:6px;padding:5px 0;font-size:15px;font-weight:600}.field select{background:var(--surface);font-size:14px}.field input[type=range]{accent-color:var(--mint);height:22px;cursor:pointer}.field input[type=number]{font-variant-numeric:tabular-nums}.field select option{background:var(--surface)}.toggle{background:var(--surface);display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:9px;min-height:44px;font-size:12px;font-weight:500;line-height:1.4;cursor:pointer}.toggle input{height:20px;width:20px;flex:0 0 20px;accent-color:var(--mint);margin:0}.field-action{display:grid;grid-template-columns:100px 1fr;gap:10px;align-items:stretch}.field-action button{min-width:0}.drawer-footer{padding:10px var(--pad) 10px;flex:none;background:var(--canvas);border-top:1px solid var(--grid)}.drawer-footer button{width:100%;min-height:48px}.codebox{padding:12px;background:var(--surface);border-radius:12px;min-height:220px;display:flex;flex-direction:column;gap:10px}.codebox textarea{background:var(--base);color:var(--text);border:1px solid var(--grid);border-radius:8px;font-size:12px;line-height:1.55;padding:12px;resize:vertical;min-height:240px;font-family:"JetBrains Mono",ui-monospace,monospace;width:100%;white-space:pre;overflow:auto;user-select:text}.code-heading{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}.stat-grid{display:grid;grid-template-columns:1fr auto;gap:9px 12px;background:var(--surface);padding:14px;border-radius:12px;font-size:12px}.stat-grid span:nth-child(odd){color:var(--muted)}.stat-grid span:nth-child(even){text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace}#validationBox{font-size:12px;padding:10px;border:1px solid #55ce8a55;background:#55ce8a18;color:var(--green);border-radius:10px;line-height:1.5}#validationBox[class*="cadYellow"]{color:#f5cf73;background:#eab30816;border-color:#eab30855}.text-link{color:var(--mint);text-decoration:none;font-size:13px}.copyright{color:var(--muted);font-size:11px;margin:12px 0}.help{font-size:12px;color:var(--cyan);line-height:1.45;margin:0 0 4px}#toast{position:absolute;z-index:7;top:10px;left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);pointer-events:none;opacity:0;background:var(--surface);border:1px solid var(--orange);border-radius:12px;color:var(--text);font-size:12px;line-height:1.4;padding:10px 14px;transition:opacity .2s;box-shadow:0 8px 22px #0006}::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:var(--stroke);border-radius:20px}
+@media(min-width:700px){.drawing{padding:16px 24px 12px}.quick-actions{max-width:450px;align-self:flex-start;width:100%}.project-status,.legend,.simulation{max-width:620px;width:100%;align-self:center}.bottom-nav button{flex:0 1 155px;max-width:155px}.drawer{width:390px}.app-header{padding-left:24px;padding-right:24px}}
+@media(max-width:699px){.drawer{width:100%;border:0;box-shadow:none}.header-link{display:none}.drawing{gap:9px}.legend{gap:5px 11px}.field-grid .field{font-size:11px}.field-grid .field input{font-size:14px}}
+@media(max-height:570px){:root{--header:60px;--nav:64px;--pad:12px}.app-header{padding-top:8px;padding-bottom:8px}.app-header h1{font-size:18px}.bottom-nav{padding-top:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}.bottom-nav button{height:48px}.drawing{padding-top:8px;gap:6px}.legend{min-height:26px;padding:6px 10px}.project-status{min-height:42px;padding:6px 10px}.project-status strong{font-size:13px}.quick-actions button{height:44px}}
+</style>
 </head>
-<body class="min-h-screen flex flex-col bg-cadBg text-gray-100 select-none">
-
-  <!-- Górny pasek narzędzi (Header) -->
-  <header class="w-full bg-cadPanel border-b border-cadBorder px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
-    <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-cadOrange/15 border border-cadOrange/40 flex items-center justify-center text-cadOrange font-bold text-sm">
-        HW
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-wide text-white leading-tight">
-          CORANO <span class="text-cadOrange">HOT-WIRE CAM</span> <span class="text-gray-400 text-xs font-mono font-medium">v1.0.4</span>
-        </h1>
-        <p class="text-[10px] text-gray-400 leading-none">HP-GL (.plt) / DXF / .TAP &rarr; G-code Mach2 / GRBL &bull; Bez DRM</p>
-      </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-1.5">
-      <input type="file" id="fileInput" accept=".plt,.PLT,.dxf,.DXF,.tap,.TAP,.gcode,.nc,.txt" class="hidden" />
-      <button id="btnLoadPlt" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5">
-        <svg class="w-3.5 h-3.5 text-cadSky" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4"/></svg>
-        Wgraj .PLT / .DXF / .TAP
-      </button>
-      <button id="btnSampleTap" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium text-cadOrange border-cadOrange/40">
-        Testowy .TAP
-      </button>
-      <div class="w-px h-5 bg-cadBorder mx-0.5 hidden sm:block"></div>
-      <button id="btnFit" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Dopasuj do formatki">Dopasuj</button>
-      <button id="btnFlipX" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Odbij w poziomie">FlipX</button>
-      <button id="btnFlipY" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Odbij w pionie">FlipY</button>
-      <button id="btnReverse" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Odwróć kierunek cięcia">Odwróć</button>
-      <button id="btnUndo" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium" title="Cofnij ostatnią operację" disabled>Cofnij</button>
-      <div class="w-px h-5 bg-cadBorder mx-0.5 hidden sm:block"></div>
-      <button id="btnPlay" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cadGreen/20 text-cadGreen border border-cadGreen/40 hover:bg-cadGreen/30 transition flex items-center gap-1.5">
-        <span id="playIcon">▶</span> <span id="playText">Animacja</span>
-      </button>
-      <label class="hidden sm:flex items-center gap-1.5 text-[11px] text-gray-400 bg-cadBg/60 border border-cadBorder rounded-lg px-2 py-1" title="Prędkość symulacji">
-        <span>Tempo</span>
-        <input type="range" id="animSpeed" min="0.25" max="3" step="0.25" value="1" class="w-16" />
-        <span id="animSpeedVal" class="font-mono text-gray-200 w-7 text-right">1×</span>
-      </label>
-      <button id="btnExportTap" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cadOrange text-white hover:bg-orange-500 transition shadow-sm">
-        Eksport .TAP
-      </button>
-      <button id="btnExportPlt" class="btn-tool px-2.5 py-1.5 rounded-lg text-xs font-medium">
-        Eksport .PLT
-      </button>
-    </div>
-  </header>
-
-  <!-- Główny obszar roboczy -->
-  <div id="camWorkspace" class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-
-    <!-- Lewy panel: Kontrolki i parametry -->
-    <aside class="w-full lg:w-72 xl:w-80 bg-cadPanel border-b lg:border-b-0 lg:border-r border-cadBorder p-3 overflow-y-auto flex flex-col gap-3 max-h-[42vh] lg:max-h-[calc(100vh-57px)]">
-
-      <!-- 1. Import / Skala HP-GL -->
-      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadSky">1. Import / Skala HP-GL</h2>
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <label for="scaleInput" class="text-gray-300">Skala (jedn. &rarr; mm):</label>
-          <input type="number" id="scaleInput" value="0.025" step="0.005" min="0.001" max="10" class="w-24 px-2 py-1 text-xs font-mono text-right" />
-        </div>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <label class="flex flex-col gap-1 text-gray-400">
-            Formatka X (mm)
-            <input type="number" id="sheetW" value="1200" step="10" min="50" class="px-2 py-1 text-xs font-mono" />
-          </label>
-          <label class="flex flex-col gap-1 text-gray-400">
-            Formatka Y (mm)
-            <input type="number" id="sheetH" value="600" step="10" min="50" class="px-2 py-1 text-xs font-mono" />
-          </label>
-        </div>
-      </section>
-
-      <!-- 2. Geometria i Edycja (z Vector Linker) -->
-      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadOrange">2. Geometria</h2>
-        <div class="flex items-center gap-2 text-xs">
-          <input type="number" id="mergeTol" value="0.5" step="0.1" min="0.05" class="w-16 px-2 py-1 text-xs font-mono" />
-          <button id="btnMerge" class="btn-tool flex-1 px-2 py-1.5 rounded-lg text-xs font-medium">Połącz bliskie (mm)</button>
-        </div>
-        <div class="flex items-center gap-2 text-xs">
-          <input type="number" id="densifyStep" value="5.0" step="0.5" min="0.5" class="w-16 px-2 py-1 text-xs font-mono" />
-          <button id="btnDensify" class="btn-tool flex-1 px-2 py-1.5 rounded-lg text-xs font-medium">Zagęść punkty (mm)</button>
-        </div>
-        <div class="grid grid-cols-3 gap-1.5 items-end text-xs pt-1">
-          <label class="flex flex-col gap-1 text-gray-400">
-            Przesuń X
-            <input type="number" id="shiftX" value="15" step="1" class="px-2 py-1 text-xs font-mono" />
-          </label>
-          <label class="flex flex-col gap-1 text-gray-400">
-            Przesuń Y
-            <input type="number" id="shiftY" value="15" step="1" class="px-2 py-1 text-xs font-mono" />
-          </label>
-          <button id="btnShift" class="btn-tool px-2 py-1.5 rounded-lg text-xs font-medium">Przesuń</button>
-        </div>
-        <div class="grid grid-cols-2 gap-1.5 pt-1 text-xs">
-          <button id="btnMoveToOrigin" class="btn-tool px-2 py-1.5 rounded-lg text-xs font-medium" title="Ustaw w lewym dolnym rogu formatki (margines 15 mm)">Do (0,0)</button>
-          <button id="btnCenterOnSheet" class="btn-tool px-2 py-1.5 rounded-lg text-xs font-medium" title="Wyśrodkuj grafikę na formatce">Wyśrodkuj</button>
-        </div>
-        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer pt-0.5">
-          <input type="checkbox" id="chkDragGraphic" class="accent-cadOrange rounded" />
-          <span>Przesuwaj grafikę myszą na formatce</span>
-        </label>
-        <label class="flex items-center gap-2 text-xs text-cyan-300 cursor-pointer pt-0.5">
-          <input type="checkbox" id="chkMergeMode" class="accent-cyan-400 rounded" />
-          <span>Tryb: <b>Merge2Points</b> (kliknij 2 punkty)</span>
-        </label>
-        <p id="mergeHint" class="hidden text-[10px] text-cyan-400/90 pl-5 leading-snug">
-          Kliknij punkt na 1. obiekcie, potem na 2. obiekcie, aby połączyć je w 1 kontur.
-        </p>
-      </section>
-
-      <!-- 3. Parametry Gorącego Drutu (CAM) -->
-      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadGreen">3. Parametry Gorącego Drutu</h2>
-        <div class="flex flex-col gap-1 text-xs">
-          <div class="flex justify-between">
-            <label for="kerfRange" class="text-gray-300">Kompensacja rzazu (Kerf):</label>
-            <span class="font-mono text-cadGreen font-semibold"><span id="kerfVal">0.0</span> mm</span>
-          </div>
-          <input type="range" id="kerfRange" min="0" max="5" step="0.1" value="0.0" class="w-full" />
-        </div>
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <label for="leadInInput" class="text-gray-300">Wejście/wyjście (Lead-in):</label>
-          <input type="number" id="leadInInput" value="5" step="1" min="0" max="30" class="w-20 px-2 py-1 text-xs font-mono text-right" />
-        </div>
-        <div class="flex flex-col gap-1.5 pt-1 text-xs text-gray-300">
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkTopRailMode" checked class="accent-cadGreen rounded" />
-            <span class="font-semibold text-emerald-300">1 ciągła ścieżka G1</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkSingleCutIsland" checked class="accent-cyan-400 rounded" />
-            <span>Wejście i wyjście do wyspy tym samym śladem</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkAutoSort" checked class="accent-cadOrange rounded" />
-            <span>Sortuj: wyspy najpierw + nearest</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkAvoidLetters" checked class="accent-cadSky rounded" />
-            <span>Omijaj inne litery (przejazdy PU)</span>
-          </label>
-          <div class="flex items-center justify-between gap-2 text-xs pl-5">
-            <label for="safeMarginInput" class="text-gray-400">Margines obejścia (mm):</label>
-            <input type="number" id="safeMarginInput" value="15" step="5" min="2" max="100" class="w-16 px-2 py-0.5 text-xs font-mono text-right" />
-          </div>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkShowPU" class="accent-cadSky rounded" />
-            <span>Pokaż przejścia jałowe (PU)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkShowNodes" class="accent-cadOrange rounded" />
-            <span>Pokaż węzły (punkty)</span>
-          </label>
-          <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" id="chkShowNumbers" checked class="accent-cadGreen rounded" />
-            <span>Pokaż numery kolejności</span>
-          </label>
-        </div>
-      </section>
-
-      <!-- 4. Postprocesor Mach2 / Arduino GRBL -->
-      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadYellow">4. Postprocesor (TAP / Arduino)</h2>
-        <label class="flex flex-col gap-1 text-xs text-gray-400">
-          Sterownik / Format
-          <select id="presetSelect" class="px-2 py-1.5 text-xs">
-            <option value="mach2_220">Mach2 (.tap) — F220 zalecane</option>
-            <option value="mach2_100" selected>Mach2 (.tap) — F100</option>
-            <option value="grbl">Arduino GRBL (.gcode)</option>
-            <option value="fluidnc">FluidNC / Mega-5X (.nc)</option>
-          </select>
-        </label>
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <label class="flex flex-col gap-1 text-gray-400">
-            Posuw roboczy F
-            <input type="number" id="feedInput" value="100" step="10" min="10" max="3000" class="px-2 py-1 text-xs font-mono" />
-          </label>
-          <label class="flex flex-col gap-1 text-gray-400">
-            Ruch jałowy (PU)
-            <select id="rapidMode" class="px-2 py-1 text-xs">
-              <option value="G0">G0 (szybki)</option>
-              <option value="G1">G1 F600</option>
-            </select>
-          </label>
-        </div>
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <label for="pwmInput" class="text-gray-400">Moc PWM (GRBL S):</label>
-          <input type="number" id="pwmInput" value="1000" step="50" min="0" max="1000" class="w-20 px-2 py-1 text-xs font-mono text-right" />
-        </div>
-        <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer pt-0.5">
-          <input type="checkbox" id="chkSpindleHeat" checked class="accent-cadYellow rounded" />
-          <span>Komendy grzania (M3 / M5)</span>
-        </label>
-      </section>
-    </aside>
-
-    <!-- Środkowy obszar: Interaktywny Canvas 2D -->
-    <main class="flex-1 relative bg-cadBg min-h-[380px] lg:min-h-[calc(100vh-57px)] overflow-hidden">
-      <canvas id="camCanvas"></canvas>
-
-      <!-- Pasek statusu na dole canvasu -->
-      <div class="absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div class="bg-cadPanel/90 backdrop-blur border border-cadBorder rounded-lg px-2.5 py-1 text-[11px] font-mono text-gray-300 flex items-center gap-3">
-          <span>X: <b id="cursorX" class="text-white">0.0</b> mm</span>
-          <span>Y: <b id="cursorY" class="text-white">0.0</b> mm</span>
-          <span class="text-gray-500">|</span>
-          <span>Zoom: <b id="zoomLabel" class="text-cadSky">100%</b></span>
-          <span id="animPhaseBadge" class="hidden px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-[10px] font-semibold"></span>
-        </div>
-        <div class="bg-cadPanel/90 backdrop-blur border border-cadBorder rounded-lg px-2.5 py-1 text-[10px] text-gray-400 flex items-center gap-3">
-          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-cadOrange inline-block"></span> PD (cięcie)</span>
-          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-cyan-400 inline-block"></span> Single-cut (wyspa)</span>
-          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-400 inline-block"></span> Mostki / 1 linia G1</span>
-          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-cadGreen inline-block"></span> Kerf (offset)</span>
-          <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 border-t border-dashed border-cadSky inline-block"></span> PU (jałowy)</span>
-        </div>
-      </div>
-
-      <!-- Informacyjny toast (bez alert) -->
-      <div id="toast" class="absolute top-3 left-1/2 -translate-x-1/2 bg-cadPanel border border-cadOrange/60 text-white text-xs px-4 py-2 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-30">
-        Komunikat
-      </div>
-    </main>
-
-    <!-- Prawy panel: Inspektor, Statystyki i Podgląd G-kodu -->
-    <aside class="w-full lg:w-72 xl:w-80 bg-cadPanel border-t lg:border-t-0 lg:border-l border-cadBorder p-3 flex flex-col gap-3 lg:max-h-[calc(100vh-57px)] overflow-y-auto">
-      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2">
-        <h2 class="text-[11px] font-bold uppercase tracking-wider text-white">Podsumowanie &amp; Walidacja</h2>
-        <div class="grid grid-cols-2 gap-y-1.5 gap-x-2 text-xs">
-          <span class="text-gray-400">Wymiary (X&times;Y):</span>
-          <span id="statBbox" class="font-mono text-right text-white">0 &times; 0 mm</span>
-          <span class="text-gray-400">Kontury / Wyspy:</span>
-          <span id="statCounts" class="font-mono text-right text-white">0 / 0</span>
-          <span class="text-gray-400">Liczba punktów:</span>
-          <span id="statPoints" class="font-mono text-right text-white">0</span>
-          <span class="text-gray-400">Długość cięcia:</span>
-          <span id="statLength" class="font-mono text-right text-cadOrange font-semibold">0 mm</span>
-          <span class="text-gray-400">Szac. czas cięcia:</span>
-          <span id="statTime" class="font-mono text-right text-cadGreen font-semibold">0:00</span>
-        </div>
-        <div id="validationBox" class="mt-1 p-2 rounded-lg bg-cadGreen/10 border border-cadGreen/30 text-[11px] text-cadGreen leading-snug">
-          OK — geometria mieści się w polu roboczym.
-        </div>
-      </section>
-
-      <section class="bg-cadBg/60 border border-cadBorder rounded-xl p-3 flex flex-col gap-2 flex-1 min-h-[220px]">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-[11px] font-bold uppercase tracking-wider text-cadSky">Podgląd G-code</h2>
-          <span id="gcodeLines" class="text-[10px] font-mono text-gray-500">0 linii</span>
-        </div>
-        <textarea id="gcodePreview" readonly class="w-full flex-1 min-h-[180px] p-2 text-[11px] font-mono leading-relaxed resize-none text-gray-200"></textarea>
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btnCopyGcode" class="btn-tool py-1.5 rounded-lg text-xs font-medium">Kopiuj G-code</button>
-          <button id="btnDownloadTapSide" class="py-1.5 rounded-lg text-xs font-semibold bg-cadOrange text-white hover:bg-orange-500 transition">Pobierz plik</button>
-        </div>
-      </section>
-    </aside>
+<body>
+<header class="app-header"><div><h1>CORANO HOT-WIRE CAM</h1><p>MOBILE WORKSPACE &nbsp;•&nbsp; v1.0.4</p></div><a class="header-link" href="https://github.com/thomascorano" target="_blank" rel="noopener noreferrer">CORANO-LAB</a></header>
+<div id="camWorkspace">
+<main class="drawing" aria-label="Rysunek 2D">
+  <div class="drawing-top"><span>RYSUNEK 2D</span><span>mm</span></div>
+  <div class="quick-actions"><button id="btnFit" title="Dopasuj do formatki">Dopasuj</button><button data-panel="cam">Parametry</button><button data-panel="gcode">G-code</button></div>
+  <div class="canvas-wrap"><canvas id="camCanvas" aria-label="Podgląd ścieżki cięcia"></canvas>
+    <div class="coord mono"><span>X: <b id="cursorX">0.0</b> mm &nbsp; Y: <b id="cursorY">0.0</b> mm &nbsp; Zoom: <b id="zoomLabel">100%</b></span><span id="animPhaseBadge" class="hidden"></span></div>
   </div>
-
-  <footer class="w-full bg-cadPanel border-t border-cadBorder px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-400">
-    <span>&copy; 2026 CORANO-LAB. Wszelkie prawa zastrzeżone.</span>
-    <a href="https://github.com/thomascorano" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-cadSky hover:text-white transition-colors" aria-label="CORANO-LAB na GitHub">
-      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .75a11.25 11.25 0 0 0-3.56 21.92c.56.1.77-.24.77-.54v-2.1c-3.14.68-3.8-1.34-3.8-1.34-.51-1.3-1.24-1.65-1.24-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.64 1.22 3.28.93.1-.73.39-1.22.71-1.5-2.5-.29-5.13-1.25-5.13-5.56 0-1.23.44-2.24 1.16-3.03-.12-.29-.5-1.43.11-2.97 0 0 .95-.3 3.1 1.15a10.76 10.76 0 0 1 5.65 0c2.15-1.45 3.09-1.15 3.09-1.15.62 1.54.24 2.68.12 2.97.72.79 1.16 1.8 1.16 3.03 0 4.32-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08v3.11c0 .3.2.65.78.54A11.25 11.25 0 0 0 12 .75Z"/></svg>
-      GitHub / thomascorano
-    </a>
-  </footer>
-
+  <div class="project-status"><strong id="projectName">Testowy .TAP</strong><small><span id="projectBounds">0 × 0 mm</span> &nbsp;•&nbsp; formatka <span id="projectSheet">1200 × 600</span> mm</small></div>
+  <div class="legend"><span><i style="--legend:var(--orange)"></i> PD (cięcie)</span><span><i style="--legend:var(--cyan)"></i> Wyspa</span><span><i style="--legend:var(--green)"></i> Mostki G1</span><span><i style="--legend:#22c55e"></i> Kerf</span><span><i class="dashed"></i> PU (jałowy)</span></div>
+  <div class="simulation"><button class="primary" id="btnPlay"><span id="playIcon">▶</span><span id="playText">Animacja</span></button><button data-panel="speed">Tempo <span id="tempoShort">1×</span></button></div>
+</main>
+<aside id="drawer" class="drawer" aria-label="Panel ustawień" hidden>
+  <div class="drawer-header"><button data-panel="drawing">‹ Rysunek</button><h2 id="drawerTitle"></h2></div>
+  <div class="panel-content" id="drawerContent">
+    <section data-view="file" hidden><p>Wczytanie konturu lub przykładowego programu.</p><div class="stack">
+      <h3>Import</h3><input type="file" id="fileInput" accept=".plt,.PLT,.dxf,.DXF,.tap,.TAP,.gcode,.nc,.txt" hidden>
+      <button id="btnLoadPlt" class="primary">Wgraj .PLT / .DXF / .TAP</button><button id="btnSampleTap">Testowy .TAP</button>
+      <h3>Formatka i skala</h3><label class="field">Skala HP-GL (jedn. → mm)<input id="scaleInput" type="number" value="0.025" step="0.005" min="0.001" max="10"></label>
+      <div class="field-grid"><label class="field">Formatka X (mm)<input type="number" id="sheetW" value="1200" step="10" min="50"></label><label class="field">Formatka Y (mm)<input type="number" id="sheetH" value="600" step="10" min="50"></label></div>
+    </div></section>
+    <section data-view="tools" hidden><p>Edycja geometrii oraz ustawienia obróbki.</p><div class="stack"><h3>Szybka edycja</h3>
+      <div class="button-row"><button id="btnFlipX">Flip X</button><button id="btnFlipY">Flip Y</button></div><div class="button-row"><button id="btnReverse">Odwróć</button><button id="btnUndo" disabled>Cofnij</button></div>
+      <h3>Parametry</h3><button data-panel="geo">Geometria i pozycja</button><button data-panel="cam">Gorący drut / CAM</button><button data-panel="post">Postprocesor</button><button data-panel="gcode">Podgląd G-code</button>
+    </div></section>
+    <section data-view="geo" hidden><p>Łączenie, zagęszczanie i pozycjonowanie.</p><div class="stack">
+      <div class="field-action"><label class="field">Tolerancja (mm)<input type="number" id="mergeTol" value="0.5" step="0.1" min="0.05"></label><button id="btnMerge">Połącz bliskie</button></div>
+      <div class="field-action"><label class="field">Krok (mm)<input type="number" id="densifyStep" value="5.0" step="0.5" min="0.5"></label><button id="btnDensify">Zagęść punkty</button></div>
+      <div class="field-grid"><label class="field">Przesuń X (mm)<input type="number" id="shiftX" value="15" step="1"></label><label class="field">Przesuń Y (mm)<input type="number" id="shiftY" value="15" step="1"></label></div><button id="btnShift">Przesuń</button>
+      <div class="button-row"><button id="btnMoveToOrigin">Do (0,0)</button><button id="btnCenterOnSheet">Wyśrodkuj</button></div>
+      <label class="toggle"><input id="chkDragGraphic" type="checkbox">Przesuwaj grafikę na formatce</label><label class="toggle"><input id="chkMergeMode" type="checkbox">Merge2Points — połącz 2 punkty</label><p id="mergeHint" class="hidden help">Kliknij punkt na 1. obiekcie, potem na 2. obiekcie, aby połączyć je w 1 kontur.</p>
+    </div></section>
+    <section data-view="cam" hidden><p>Parametry ścieżek i widoczności.</p><div class="stack">
+      <label class="field">Kompensacja rzazu (Kerf): <span><b id="kerfVal">0.0</b> mm</span><input id="kerfRange" type="range" min="0" max="5" step="0.1" value="0.0"></label>
+      <label class="field">Wejście / wyjście (Lead-in), mm<input id="leadInInput" type="number" value="5" step="1" min="0" max="30"></label>
+      <label class="toggle"><input id="chkTopRailMode" type="checkbox" checked>1 ciągła ścieżka G1</label><label class="toggle"><input id="chkSingleCutIsland" type="checkbox" checked>Wejście i wyjście do wyspy tym samym śladem</label><label class="toggle"><input id="chkAutoSort" type="checkbox" checked>Sortuj: wyspy najpierw + nearest</label><label class="toggle"><input id="chkAvoidLetters" type="checkbox" checked>Omijaj inne litery (przejazdy PU)</label>
+      <label class="field">Margines obejścia (mm)<input type="number" id="safeMarginInput" value="15" step="5" min="2" max="100"></label><label class="toggle"><input id="chkShowPU" type="checkbox">Pokaż przejścia jałowe (PU)</label><label class="toggle"><input id="chkShowNodes" type="checkbox">Pokaż węzły (punkty)</label><label class="toggle"><input id="chkShowNumbers" type="checkbox" checked>Pokaż numery kolejności</label>
+    </div></section>
+    <section data-view="post" hidden><p>Sterownik maszyny oraz parametry programu.</p><div class="stack">
+      <label class="field">Sterownik / format<select id="presetSelect"><option value="mach2_220">Mach2 (.tap) — F220 zalecane</option><option value="mach2_100" selected>Mach2 (.tap) — F100</option><option value="grbl">Arduino GRBL (.gcode)</option><option value="fluidnc">FluidNC / Mega-5X (.nc)</option></select></label>
+      <div class="field-grid"><label class="field">Posuw roboczy F<input id="feedInput" type="number" value="100" step="10" min="10" max="3000"></label><label class="field">Ruch jałowy (PU)<select id="rapidMode"><option value="G0">G0 (szybki)</option><option value="G1">G1 F600</option></select></label></div>
+      <label class="field">Moc PWM (GRBL S)<input id="pwmInput" type="number" value="1000" step="50" min="0" max="1000"></label><label class="toggle"><input id="chkSpindleHeat" type="checkbox" checked>Komendy grzania (M3 / M5)</label>
+    </div></section>
+    <section data-view="export" hidden><p>Zapis programu i geometrii.</p><div class="stack">
+      <div class="field">Aktywny postprocesor<strong id="currentPost">Mach2 (.tap) — F100</strong></div><button class="primary" id="btnExportTap">Eksport .TAP</button><button id="btnExportPlt">Eksport .PLT</button><button data-panel="gcode">Podgląd / kopiuj G-code</button><button data-panel="post">Zmień postprocesor</button><div class="copyright">© 2026 CORANO-LAB. Wszelkie prawa zastrzeżone.<br><a class="text-link" href="https://github.com/thomascorano" target="_blank" rel="noopener noreferrer">GitHub / thomascorano</a></div>
+    </div></section>
+    <section data-view="gcode" hidden><p>Aktualny program i walidacja projektu.</p><div class="stack">
+      <div class="codebox"><div class="code-heading"><strong>Podgląd G-code</strong><span id="gcodeLines">0 linii</span></div><textarea id="gcodePreview" aria-label="Wygenerowany G-code" readonly spellcheck="false"></textarea><div class="button-row"><button id="btnCopyGcode">Kopiuj G-code</button><button class="primary" id="btnDownloadTapSide">Pobierz plik</button></div></div>
+      <h3>Podsumowanie i walidacja</h3><div class="stat-grid"><span>Wymiary (X × Y)</span><span id="statBbox">0 × 0 mm</span><span>Kontury / Wyspy</span><span id="statCounts">0 / 0</span><span>Liczba punktów</span><span id="statPoints">0</span><span>Długość cięcia</span><span id="statLength" class="orange">0 mm</span><span>Szac. czas cięcia</span><span id="statTime" class="green">0:00</span></div><div id="validationBox">OK — geometria mieści się w polu roboczym.</div>
+    </div></section>
+    <section data-view="speed" hidden><p>Prędkość podglądu ścieżki.</p><div class="stack"><label class="field">Tempo <strong id="animSpeedVal" class="mono">1×</strong><input type="range" id="animSpeed" min="0.25" max="3" step="0.25" value="1"></label><div class="code-heading"><span>0,25×</span><span>3×</span></div></div></section>
+  </div>
+  <div class="drawer-footer"><button id="drawerApply" class="primary" data-panel="drawing">Zastosuj i wróć</button></div>
+</aside>
+<div id="toast" role="status" aria-live="polite"></div>
+</div>
+<nav class="bottom-nav" aria-label="Nawigacja"><button data-panel="file">Plik</button><button data-panel="tools">Narzędzia</button><button data-panel="export">Eksport</button></nav>
   <script>
     // =========================================================================
     // CORANO HOT-WIRE CAM — parser HP-GL, DXF i G-code (.tap) + geometria + Mach2
@@ -3070,5 +2792,64 @@ X0 Y0`;
       fitToView();
     });
   </script>
+
+<script>
+// CORANO UI — układ współdzielony z projektem Figma; silnik CAM powyżej pozostaje bez zmian.
+(() => {
+  const drawer = document.getElementById('drawer'), panelContent = document.getElementById('drawerContent');
+  const title = document.getElementById('drawerTitle'), apply = document.getElementById('drawerApply');
+  const drawing = document.querySelector('.drawing'), nav = document.querySelector('.bottom-nav');
+  const views = [...panelContent.querySelectorAll('[data-view]')];
+  const info = {
+    file:['Plik','file','Zastosuj i wróć'],tools:['Narzędzia','tools','Wróć do rysunku'],geo:['Geometria','tools','Zastosuj'],
+    cam:['Gorący drut','tools','Zastosuj'],post:['Postprocesor','tools','Zastosuj'],export:['Eksport','export','Wróć do rysunku'],
+    gcode:['G-code','export','Wróć do eksportu'],speed:['Tempo animacji','tools','Wróć do rysunku']
+  };
+  let current = 'drawing';
+  let previousFocus = null;
+  function showPanel(key) {
+    if (key !== 'drawing' && !info[key]) return;
+    if (current === 'drawing') previousFocus = document.activeElement;
+    current = key;
+    drawer.hidden = key === 'drawing';
+    drawing.inert = key !== 'drawing' && window.innerWidth < 700;
+    views.forEach(v => v.hidden = v.dataset.view !== key);
+    nav.querySelectorAll('button').forEach(b => {
+      if (key !== 'drawing' && b.dataset.panel === info[key][1]) b.setAttribute('aria-current','page');
+      else b.removeAttribute('aria-current');
+    });
+    if (key !== 'drawing') {
+      title.textContent = info[key][0]; apply.textContent = info[key][2]; apply.dataset.panel = key === 'gcode' ? 'export' : 'drawing'; panelContent.scrollTop = 0;
+      drawer.querySelector('.drawer-header button').focus({preventScroll:true});
+    } else {
+      drawing.inert = false; if (previousFocus && !previousFocus.closest('[hidden]')) previousFocus.focus({preventScroll:true});
+      // Zachowaj bieżące powiększenie, położenie i dane podczas zamykania paneli.
+      resizeCanvas();
+    }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button[data-panel]');
+    if (!b) return;
+    const target = b.dataset.panel;
+    showPanel(b.closest('.bottom-nav') && current === target ? 'drawing' : target);
+  });
+  document.addEventListener('keydown', e => { if(e.key === 'Escape' && current !== 'drawing') showPanel('drawing'); });
+  window.addEventListener('resize',()=>{drawing.inert=current!=='drawing'&&window.innerWidth<700});
+  const updateSummary = () => {
+    document.getElementById('projectBounds').textContent = document.getElementById('statBbox').textContent;
+    document.getElementById('projectSheet').textContent = document.getElementById('sheetW').value + ' × ' + document.getElementById('sheetH').value;
+    const preset = document.getElementById('presetSelect'); document.getElementById('currentPost').textContent = preset.options[preset.selectedIndex].text;
+    document.getElementById('btnExportTap').textContent = 'Eksport ' + (preset.value === 'grbl' ? '.GCODE' : preset.value === 'fluidnc' ? '.NC' : '.TAP');
+    document.getElementById('tempoShort').textContent = document.getElementById('animSpeedVal').textContent;
+  };
+  new MutationObserver(updateSummary).observe(document.getElementById('statBbox'),{childList:true,subtree:true,characterData:true});
+  ['sheetW','sheetH','presetSelect','animSpeed'].forEach(id => document.getElementById(id).addEventListener('input',updateSummary));
+  document.getElementById('presetSelect').addEventListener('change',updateSummary);
+  document.getElementById('fileInput').addEventListener('change',e=>{const f=e.target.files[0];if(f){document.getElementById('projectName').textContent=f.name;showPanel('drawing')}},true);
+  document.getElementById('btnSampleTap').addEventListener('click',()=>{document.getElementById('projectName').textContent='Testowy .TAP';showPanel('drawing')});
+  ['btnFlipX','btnFlipY','btnReverse','btnUndo','btnShift','btnMoveToOrigin','btnCenterOnSheet'].forEach(id=>document.getElementById(id).addEventListener('click',()=>showPanel('drawing')));
+  updateSummary();
+})();
+</script>
 </body>
 </html>
